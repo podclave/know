@@ -121,6 +121,14 @@ TOOLS = [
        "what the team learned lately / what changed since they were away.",
        {"days": {"type": "integer",
                  "description": "Look-back window in days (default 7, max 90)"}}),
+    _t("confirm",
+       "Re-confirm a curated team fact is STILL TRUE — re-stamps its freshness "
+       "timestamp under the user's name. Use when the user verifies a stale/old "
+       "fact is still accurate (e.g. during /know:review). The USER must confirm "
+       "it; never call this on a guess. Identify the fact by id, filename slug, "
+       "or exact title.",
+       {"id": _STR("Fact id, curated filename slug, or exact title")},
+       required=["id"]),
 ]
 
 
@@ -187,6 +195,8 @@ async def call_tool(name: str, args: dict, attribution: str, handlers, request_b
         except (TypeError, ValueError):
             raise ToolError("days must be a number of days (1-90)")
         return await handlers.whatsnew(days)
+    if name == "confirm":
+        return await handlers.confirm(_req_str(args, "id"), attribution)
     raise ToolError(f"unhandled tool: {name}")  # a TOOLS entry with no dispatch branch
 
 

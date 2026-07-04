@@ -69,7 +69,10 @@ class Handlers:
         if not r["facts"]:
             scope = f" matching \"{filt}\"" if filt else ""
             return f"No facts{scope} in the knowledge base yet."
-        lines = [f"{f['id']}  [{f['status']}/{f['type']}]  {f['title']}" for f in r["facts"]]
+        lines = []
+        for f in r["facts"]:
+            mark = f"  — STALE ({f['age_days']}d old, re-confirm with `confirm`)" if f.get("stale") else ""
+            lines.append(f"{f['id']}  [{f['status']}/{f['type']}]  {f['title']}{mark}")
         head = f"{r['count']} fact(s)" + (f" matching \"{filt}\"" if filt else "") + ":"
         return head + "\n" + "\n".join(lines)
 
@@ -105,6 +108,16 @@ class Handlers:
         return (f"Resolved the dispute on \"{r['target']}\": {verb} (decided by "
                 f"{r['actor']}). The contradiction is closed and archived to "
                 f"contradictions/resolved/ as an audit trail.")
+
+    async def confirm(self, ident, attribution) -> str:
+        try:
+            r = await asyncio.to_thread(self.store.confirm, ident, attribution)
+        except ValueError as e:
+            return f"Could not confirm: {e}"
+        if r["status"] == "busy":
+            return "The brain is curating right now — re-run confirm in a few seconds."
+        return (f"Confirmed \"{r['title']}\" is still current — freshness re-stamped "
+                f"under {attribution}; the fact is now human-protected.")
 
     async def summary(self) -> str:
         return await asyncio.to_thread(topics_summary, self.repo, config.NAME)

@@ -5,7 +5,7 @@ import subprocess
 import pytest
 
 import config
-from store import GitStore, parse_md, render_md
+from store import GitStore, _git, parse_md, render_md
 
 
 @pytest.fixture()
@@ -135,3 +135,39 @@ def test_list_reports_age_and_staleness(tmp_path):
         "---\ntype: Fact\ntitle: Old\nid: aa11\ntimestamp: '2020-01-01T00:00:00Z'\n---\nx\n")
     entry = [f for f in s.list()["facts"] if f["title"] == "Old"][0]
     assert entry["stale"] is True and entry["age_days"] > 365
+
+
+def test_confirm_restamps_under_teammate_identity(tmp_path):
+    s = GitStore(tmp_path / "kb")
+    s.ensure_layout()
+    (s.repo / "curated" / "database.md").write_text(
+        "---\ntype: Fact\ntitle: Primary database is PostgreSQL 16\n"
+        "timestamp: '2020-01-01T00:00:00Z'\n---\nPostgreSQL 16.\n")
+    r = s.confirm("database", attribution="joe")
+    assert r["status"] == "confirmed"
+    meta, _ = parse_md((s.repo / "curated" / "database.md").read_text())
+    assert meta["timestamp"] > "2025"
+    author = _git(s.repo, "log", "-1", "--format=%ae").stdout.strip()
+    assert author.endswith("@teammate.know.local")
+
+
+def test_confirm_unknown_fact_raises(tmp_path):
+    s = GitStore(tmp_path / "kb")
+    s.ensure_layout()
+    with pytest.raises(ValueError):
+        s.confirm("nope", attribution="joe")
+
+
+def test_confirm_busy_returns_status_and_leaves_file_untouched(tmp_path):
+    import secretary
+    s = GitStore(tmp_path / "kb")
+    s.ensure_layout()
+    (s.repo / "curated" / "database.md").write_text(
+        "---\ntype: Fact\ntitle: Primary database is PostgreSQL 16\n"
+        "timestamp: '2020-01-01T00:00:00Z'\n---\nPostgreSQL 16.\n")
+    before = (s.repo / "curated" / "database.md").read_text()
+    with secretary.secretary_lock(s.repo):
+        r = s.confirm("database", attribution="joe")
+    assert r == {"status": "busy"}
+    after = (s.repo / "curated" / "database.md").read_text()
+    assert after == before

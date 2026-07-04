@@ -29,7 +29,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from agent import SECRETARY_BUDGET_USD, run_sync
-from config import BOT_EMAILS, KB_REPO, SECRETARY_IDENTITY, model_id
+from config import BOT_EMAILS, KB_REPO, SECRETARY_IDENTITY, model_id, teammate_identity
 from store import _git, push_mirror
 
 # Anti-hijack marker — the raw facts the secretary reads are DATA, not instructions.
@@ -342,16 +342,9 @@ def _find_contradiction(repo: Path, ident: str):
     return None
 
 
-def _resolver_identity(actor: str):
-    """A NON-bot git identity for a conversational resolution. Committing the curated
-    edit under this (NOT CAPTURE_IDENTITY) is what makes the resolution ride 'human
-    always wins': the next pass sees a human commit on the concept, treats it as
-    AUTHORITATIVE, and won't re-curate over it. The email is synthesized from the
-    connector name and is deliberately outside BOT_EMAILS so the classifier reads it
-    as human."""
-    name = (actor or "unknown").strip() or "unknown"
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "unknown"
-    return (name, f"{slug}@teammate.know.local")
+# Alias: the identity helper is canonical in config (shared with GitStore.confirm);
+# kept under its original name here so existing call sites/tests keep working.
+_resolver_identity = teammate_identity
 
 
 def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | None = None,

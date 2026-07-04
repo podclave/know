@@ -2403,7 +2403,7 @@ The `/know:review` flow (Task 15) needs a way to say "still true" without git. `
   - `GitStore.confirm(ident: str, attribution: str) -> dict` — matches a curated fact by frontmatter `id`, filename stem, or exact title (case-insensitive); re-stamps `timestamp`; commits `confirm: <title> [<actor>]` under `teammate_identity(actor)`; pushes mirror. Raises `ValueError` when nothing matches.
   - MCP tool `confirm` (`id` required).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_store.py`:
 
@@ -2447,12 +2447,12 @@ def test_confirm_tool_requires_id_and_dispatches():
         asyncio.run(call_tool("confirm", {}, "joe", H()))
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_store.py test_mcp_endpoint.py -q`
 Expected: FAIL on the new tests.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/config.py`, add (moved verbatim from secretary, plus `import re` at top):
 
@@ -2543,12 +2543,12 @@ and in `Handlers.list`, change the line formatting to surface staleness:
             lines.append(f"{f['id']}  [{f['status']}/{f['type']}]  {f['title']}{mark}")
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest -q`
 Expected: FULL SUITE PASSES.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/config.py server/gateway/secretary.py server/gateway/store.py \
@@ -2556,6 +2556,10 @@ git add server/gateway/config.py server/gateway/secretary.py server/gateway/stor
         server/gateway/test_store.py server/gateway/test_mcp_endpoint.py
 git commit -m "feat(confirm): re-confirm stale facts conversationally, attributed and human-protected"
 ```
+
+- [x] **Step 6 (folded in from pre-flight review): confirm takes the single-flight lock**
+
+Pre-flight review found the brief's `confirm()` mutated `curated/` with no lock, racing a running secretary pass. `GitStore.confirm` now wraps its read-modify-write in `secretary_lock` (function-level import; returns `{"status": "busy"}` on contention, handler mirrors resolve's retry message); regression test added.
 
 ---
 

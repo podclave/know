@@ -8,6 +8,7 @@ everything else — so a human running claude on the box, or a clone that copied
 gitconfig, can never be auto-classed as bot and clobbered.
 """
 import os
+import re
 from pathlib import Path
 
 # Recursion guard: set on the env of every server-side agent invocation so a nested
@@ -51,3 +52,12 @@ def model_id() -> str:
 
 # Gateway state dir (secret, telemetry, spend counters). Overridable for tests.
 STATE_DIR = Path(os.environ.get("KNOW_STATE_DIR", "") or (Path.home() / ".know"))
+
+
+def teammate_identity(actor: str):
+    """A NON-bot git identity for a conversational write (resolve/confirm). Committing
+    under this — never CAPTURE_IDENTITY — is what makes the action ride 'human always
+    wins': the classifier reads the commit as human and protects the file."""
+    name = (actor or "unknown").strip() or "unknown"
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "unknown"
+    return (name, f"{slug}@teammate.know.local")

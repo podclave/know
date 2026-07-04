@@ -55,6 +55,10 @@ class FakeHandlers:
         self.calls.append(("whatsnew", days))
         return f"whatsnew-result:{days}"
 
+    async def confirm(self, ident, attribution):
+        self.calls.append(("confirm", ident, attribution))
+        return f"confirmed {ident}"
+
 
 @pytest.fixture()
 def harness():
@@ -150,7 +154,7 @@ def test_tools_list_is_the_full_surface(harness):
     tools = rpc(client, "tools/list").json()["result"]["tools"]
     assert {t["name"] for t in tools} == {
         "recall", "save", "list", "supersede", "contradictions", "resolve", "viewer",
-        "summary", "whatsnew"}
+        "summary", "whatsnew", "confirm"}
     for t in tools:
         assert t["description"] and t["inputSchema"]["type"] == "object"
 
@@ -318,3 +322,16 @@ def test_summary_tool_listed_and_dispatched():
             return "the summary"
     out = asyncio.run(call_tool("summary", {}, "alice", H()))
     assert out == "the summary"
+
+
+def test_confirm_tool_requires_id_and_dispatches():
+    from mcp_endpoint import TOOLS, ToolError, call_tool
+    assert any(t["name"] == "confirm" for t in TOOLS)
+
+    class H:
+        async def confirm(self, ident, attribution):
+            return f"confirmed {ident} by {attribution}"
+    out = asyncio.run(call_tool("confirm", {"id": "database"}, "joe", H()))
+    assert out == "confirmed database by joe"
+    with pytest.raises(ToolError):
+        asyncio.run(call_tool("confirm", {}, "joe", H()))

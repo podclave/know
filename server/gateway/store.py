@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from config import CAPTURE_IDENTITY, MIRROR_REMOTE
+from config import CAPTURE_IDENTITY, MIRROR_REMOTE, teammate_identity
 from scrub import scrub, scrubbed
 
 RAW = "raw"
@@ -240,3 +240,41 @@ class GitStore:
         push_mirror(self.repo)
         return {"status": "superseded", "id": fact_id, "by": by,
                 "title": meta.get("title", fact_id)}
+
+    def _find_curated(self, ident: str):
+        """Curated fact by frontmatter id, filename stem, or exact title (ci)."""
+        want = (ident or "").strip().lower()
+        d = self.repo / CURATED
+        if not want or not d.is_dir():
+            return None, None
+        for f in sorted(d.glob("*.md")):
+            if f.name == "index.md":
+                continue
+            meta, _ = parse_md(f.read_text())
+            if want in (str(meta.get("id", "")).lower(), f.stem.lower(),
+                        str(meta.get("title", "")).strip().lower()):
+                return f, meta
+        return None, None
+
+    def confirm(self, ident: str, attribution: str = "unknown") -> dict:
+        """Human says 'still true': re-stamp freshness and commit as the teammate,
+        so the confirmation itself is attributed and human-protected. Holds the
+        secretary flock (like resolve_contradiction) so this can never interleave
+        with a running curation pass — returns {'status': 'busy'} on contention,
+        with NO file write, instead of racing curated/."""
+        from secretary import SecretaryBusy, secretary_lock
+        self.ensure_layout()
+        try:
+            with secretary_lock(self.repo):
+                f, meta = self._find_curated(ident)
+                if not f:
+                    raise ValueError(f"no curated fact matching '{ident}' — find one with `list`")
+                _, body = parse_md(f.read_text())
+                meta["timestamp"] = _now_iso()
+                f.write_text(render_md(meta, body))
+                title = meta.get("title", f.stem)
+                commit(self.repo, f"confirm: {title} [{attribution}]", teammate_identity(attribution))
+                push_mirror(self.repo)
+                return {"status": "confirmed", "title": title, "path": f.name}
+        except SecretaryBusy:
+            return {"status": "busy"}
