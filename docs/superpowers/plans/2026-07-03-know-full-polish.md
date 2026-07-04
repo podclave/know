@@ -1802,7 +1802,7 @@ git commit -m "feat(plugin): SessionStart hook injects ambient brain summary (ca
 - Consumes: MCP tools `whatsnew` (Task 12), `summary` (Task 11), `list`/`confirm` (Tasks 17/20 — review.md references them; those tasks land before the final PR, order within the plan is fine since commands are inert text).
 - Produces: three command files the plugin ships.
 
-- [ ] **Step 1: Create `client-plugin/commands/whatsnew.md`**
+- [x] **Step 1: Create `client-plugin/commands/whatsnew.md`**
 
 ```markdown
 ---
@@ -1817,7 +1817,7 @@ disputes resolved — keeping the who/when attribution. If a dispute was filed, 
 to walk through resolving it (`/know:resolve`). If nothing changed, say so plainly.
 ```
 
-- [ ] **Step 2: Create `client-plugin/commands/review.md`**
+- [x] **Step 2: Create `client-plugin/commands/review.md`**
 
 ```markdown
 ---
@@ -1840,7 +1840,7 @@ Walk me through the team **know** brain's stale facts$ARGUMENTS.
 4. At the end, summarize what was confirmed/updated/retired/skipped.
 ```
 
-- [ ] **Step 3: Update `client-plugin/commands/setup.md`**
+- [x] **Step 3: Update `client-plugin/commands/setup.md`**
 
 Replace its body (keep the frontmatter) with:
 
@@ -1854,12 +1854,12 @@ Verify this machine's connection to the team **know** brain:
 Then briefly remind me of what's available: the tools `recall`, `save`, `list`, `supersede`, `contradictions`, `resolve`, `confirm`, `summary`, `whatsnew`, `viewer` (returns the brain's browser graph URL), and the commands `/know:recall`, `/know:commit`, `/know:ingest`, `/know:whatsnew`, `/know:review`, `/know:contradictions`, `/know:resolve`. Note that you save durable facts only after I approve them (you propose, I pick), that you'll occasionally nudge me to commit learnings, and that each session starts with an ambient brain summary when the connection is configured.
 ```
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run: `python3 -c "import pathlib; [print(p) for p in pathlib.Path('client-plugin/commands').glob('*.md')]"`
 Expected: eight files (commit, contradictions, ingest, recall, resolve, review, setup, whatsnew). Frontmatter sanity: `head -4 client-plugin/commands/whatsnew.md` shows `description:`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client-plugin/commands/
