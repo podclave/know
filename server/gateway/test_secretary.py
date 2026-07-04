@@ -581,6 +581,30 @@ def test_keep_stamps_rejected_claim_on_curated_fact(tmp_path):
     assert rc and "MySQL 8" in rc[0] and "by joe" in rc[0]
 
 
+def test_keep_stamps_all_conflicting_claims_from_folded_record(tmp_path):
+    from store import GitStore, commit
+    from config import SECRETARY_IDENTITY
+    repo = tmp_path / "kb"
+    GitStore(repo).ensure_layout()
+    (repo / "curated" / "database.md").write_text(render_md(
+        {"type": "Decision", "title": "Primary database is PostgreSQL 16"},
+        "PostgreSQL 16 for all services."))
+    (repo / "contradictions" / "database.md").write_text(render_md(
+        {"type": "Contradiction", "status": "open", "target": "database.md",
+         "sources": ["dave", "amy"]},
+        "**Curated fact** (curated/database.md): PostgreSQL 16.\n"
+        "**Conflicting claim** (raw, from dave): Migrated to MySQL 8.\n"
+        "**Conflicting claim** (raw, from amy): Actually it's MariaDB.\n"))
+    commit(repo, "setup", SECRETARY_IDENTITY)
+    r = resolve_contradiction(repo, "database", "keep", actor="joe")
+    assert r["status"] == "resolved"
+    meta, _ = parse_md((repo / "curated" / "database.md").read_text())
+    rc = meta.get("rejected_claims") or []
+    assert len(rc) == 2
+    assert any("MySQL 8" in x and "by joe" in x for x in rc)
+    assert any("MariaDB" in x and "by joe" in x for x in rc)
+
+
 def test_replace_still_updates_fact(tmp_path):
     repo = _kb_with_dispute(tmp_path)
     r = resolve_contradiction(repo, "database", "replace",

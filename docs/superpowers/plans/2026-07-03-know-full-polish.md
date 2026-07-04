@@ -2378,6 +2378,10 @@ git add server/gateway/secretary.py server/gateway/test_secretary.py
 git commit -m "feat(resolve): keep-decisions stamp rejected_claims so disputes can't re-litigate"
 ```
 
+- [x] **Step 6 (folded in from review): keep stamps ALL conflicting claims**
+
+Review found `_conflicting_claim` captured only the first `**Conflicting claim**` line, but folded records (Task 4) carry several — later claims could be re-litigated. Now `_conflicting_claims` extracts all lines and `keep` stamps each into `rejected_claims`; regression test added.
+
 ---
 
 ### Task 20: `confirm` tool — re-stamp freshness under the human's name

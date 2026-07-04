@@ -319,10 +319,13 @@ def contradiction_records(repo: Path) -> list:
     return out
 
 
-def _conflicting_claim(body: str):
-    """Pull the '**Conflicting claim** ...: <text>' line out of a record body."""
-    m = re.search(r"\*\*Conflicting claim\*\*[^:]*:\s*(.+)", body)
-    return m.group(1).strip()[:200] if m else None
+def _conflicting_claims(body: str) -> list[str]:
+    """Pull every '**Conflicting claim** ...: <text>' line out of a record body.
+    A contradiction record may fold several repeat disputes into one record
+    (Task 4 curation prompt), so there can be more than one such line — all of
+    them must be returned, in order, so 'keep' can stamp each as rejected."""
+    return [m.strip()[:200] for m in
+            re.findall(r"\*\*Conflicting claim\*\*[^:]*:\s*(.+)", body)]
 
 
 def _find_contradiction(repo: Path, ident: str):
@@ -400,11 +403,20 @@ def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | 
                 cur = repo / tgt_rel
                 if cur.exists():
                     cmeta, cbody = parse_md(cur.read_text())
-                    claim = _conflicting_claim(rbody) or rec.stem
-                    stamp = f"{claim} (rejected {_now_iso()[:10]} by {actor})"
+                    claims = _conflicting_claims(rbody) or [rec.stem]
+                    date = _now_iso()[:10]
+                    stamps = []
+                    for claim in claims:
+                        stamp = f"{claim} (rejected {date} by {actor})"
+                        if stamp not in stamps:
+                            stamps.append(stamp)
                     rc = [str(x) for x in (cmeta.get("rejected_claims") or [])]
-                    if stamp not in rc:
-                        rc.append(stamp)
+                    added = False
+                    for stamp in stamps:
+                        if stamp not in rc:
+                            rc.append(stamp)
+                            added = True
+                    if added:
                         cmeta["rejected_claims"] = rc
                         cur.write_text(render_md(cmeta, cbody))
                         curated_changed = True
