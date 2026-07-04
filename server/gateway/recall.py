@@ -15,7 +15,7 @@ from pathlib import Path
 
 import config
 from agent import RECALL_BUDGET_USD, collect
-from config import KB_REPO, model_id
+from config import KB_REPO, recall_model_id
 from kb_stats import fact_counts, secretary_behind
 from recall_fast import fast_recall
 
@@ -120,7 +120,7 @@ async def recall(query: str, repo: Path | None = None, model: str | None = None,
         path, cost = "fast", None
     else:
         _check_spend_cap()
-        model = model or model_id()
+        model = model or recall_model_id()
         hint = ""
         if strength == "weak" and rendered:
             hint = ("\n\nKeyword pre-scan candidates (from a deterministic scan of "

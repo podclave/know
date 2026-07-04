@@ -300,6 +300,8 @@ ok "KB repo ready ($KB_REPO)"
 # PATH lets the secretary agent subprocess + git resolve under the service's otherwise-
 # minimal environment. The gateway reads KNOW_* from this env.
 ENVS="HOME=$HOME,PATH=$PATH,KNOW_SECRET=$SECRET,KNOW_NAME=$NAME,KNOW_MODEL=$MODEL,KNOW_PUBLIC_URL=$SPRITE_URL"
+[ -n "${KNOW_RECALL_MODEL:-}" ] && ENVS="$ENVS,KNOW_RECALL_MODEL=$KNOW_RECALL_MODEL"
+[ -n "${KNOW_SECRETARY_MODEL:-}" ] && ENVS="$ENVS,KNOW_SECRETARY_MODEL=$KNOW_SECRETARY_MODEL"
 [ -n "${KNOW_ALERT_WEBHOOK:-}" ] && ENVS="$ENVS,KNOW_ALERT_WEBHOOK=$KNOW_ALERT_WEBHOOK"
 create_service(){
   sprite-env services create "$SERVICE" --cmd "$PYBIN" \

@@ -50,6 +50,21 @@ def model_id() -> str:
     return os.environ.get("KNOW_MODEL", "").strip() or _DEFAULT_MODEL
 
 
+def recall_model_id() -> str:
+    """Recall is user-facing latency; allow a separate pin (KNOW_RECALL_MODEL)."""
+    return os.environ.get("KNOW_RECALL_MODEL", "").strip() or model_id()
+
+
+def secretary_model_id() -> str:
+    """Curation is background batch; allow a separate pin (KNOW_SECRETARY_MODEL)."""
+    return os.environ.get("KNOW_SECRETARY_MODEL", "").strip() or model_id()
+
+
+def pinned_model_ids() -> set:
+    """Every distinct model the brain runs — the boot check verifies each resolves."""
+    return {model_id(), recall_model_id(), secretary_model_id()}
+
+
 # Gateway state dir (secret, telemetry, spend counters). Overridable for tests.
 STATE_DIR = Path(os.environ.get("KNOW_STATE_DIR", "") or (Path.home() / ".know"))
 

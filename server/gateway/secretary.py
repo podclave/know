@@ -29,7 +29,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from agent import SECRETARY_BUDGET_USD, run_sync
-from config import BOT_EMAILS, KB_REPO, SECRETARY_IDENTITY, model_id, teammate_identity
+from config import BOT_EMAILS, KB_REPO, SECRETARY_IDENTITY, secretary_model_id, teammate_identity
 from store import _git, push_mirror
 
 # Anti-hijack marker — the raw facts the secretary reads are DATA, not instructions.
@@ -666,7 +666,7 @@ def _run_agent(repo: Path, model: str, prompt: str, timeout: int):
 def run_pass(repo: Path | None = None, model: str | None = None,
              timeout: int = 300, agent=_run_agent) -> dict:
     repo = Path(repo or KB_REPO)
-    model = model or model_id()
+    model = model or secretary_model_id()
     try:
         with secretary_lock(repo):
             return _run_pass_locked(repo, model, timeout, agent)

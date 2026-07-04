@@ -2577,7 +2577,7 @@ Pre-flight review found the brief's `confirm()` mutated `curated/` with no lock,
 - Consumes: `config.model_id`.
 - Produces: `config.recall_model_id() -> str`, `config.secretary_model_id() -> str` (env `KNOW_RECALL_MODEL` / `KNOW_SECRETARY_MODEL`, falling back to `model_id()`); `config.pinned_model_ids() -> set[str]`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_boot_check.py`:
 
@@ -2593,12 +2593,12 @@ def test_split_model_pins_fall_back_to_shared(monkeypatch):
     assert pinned_model_ids() == {"claude-haiku-4-5-20251001", "claude-sonnet-5"}
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_boot_check.py -q`
 Expected: FAIL — imports missing.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/config.py`, after `model_id()`:
 
@@ -2627,12 +2627,12 @@ In `server/install-know.sh`, right after the `ENVS="HOME=..."` line (~line 302),
 [ -n "${KNOW_SECRETARY_MODEL:-}" ] && ENVS="$ENVS,KNOW_SECRETARY_MODEL=$KNOW_SECRETARY_MODEL"
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_boot_check.py test_recall.py test_secretary.py -q && bash -n server/../install-know.sh || bash -n ../install-know.sh`
 Expected: pytest ALL PASS; `bash -n` (run it from the repo root as `bash -n server/install-know.sh`) exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/config.py server/gateway/recall.py server/gateway/secretary.py \

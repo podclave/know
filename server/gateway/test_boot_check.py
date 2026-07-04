@@ -40,3 +40,14 @@ def test_no_rest_auth_surface_remains():
     # the credential-bound REST helpers are gone
     for gone in ("auth_probe", "list_models", "model_resolves", "resolve_cheapest_haiku"):
         assert not hasattr(boot_check, gone)
+
+
+def test_split_model_pins_fall_back_to_shared(monkeypatch):
+    from config import pinned_model_ids, recall_model_id, secretary_model_id
+    monkeypatch.delenv("KNOW_RECALL_MODEL", raising=False)
+    monkeypatch.delenv("KNOW_SECRETARY_MODEL", raising=False)
+    monkeypatch.setenv("KNOW_MODEL", "claude-haiku-4-5-20251001")
+    assert recall_model_id() == secretary_model_id() == "claude-haiku-4-5-20251001"
+    monkeypatch.setenv("KNOW_RECALL_MODEL", "claude-sonnet-5")
+    assert recall_model_id() == "claude-sonnet-5"
+    assert pinned_model_ids() == {"claude-haiku-4-5-20251001", "claude-sonnet-5"}
