@@ -749,7 +749,7 @@ The core of the read-path win: score the query against curated frontmatter + bod
 - Consumes: `store.parse_md`, `kb_stats.fact_age_days`, `kb_stats.stale_days`.
 - Produces: `fast_recall(repo: Path, query: str) -> tuple[str | None, str]` — (rendered markdown or None, strength ∈ `"strong" | "weak" | "none"`). Task 9 dispatches on it; Task 26's eval harness scores it.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `server/gateway/test_recall_fast.py`:
 
@@ -807,12 +807,12 @@ def test_old_fact_flagged_stale(tmp_path):
     assert "may be stale" in text
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall_fast.py -q`
 Expected: FAIL — module doesn't exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Create `server/gateway/recall_fast.py`:
 
@@ -916,12 +916,12 @@ def fast_recall(repo: Path, query: str) -> tuple:
     return text, ("strong" if strong else "weak")
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall_fast.py -q`
 Expected: ALL PASS. If a scoring test disagrees with the thresholds, fix the TEST only if the behavior is genuinely right; otherwise tune `_STOP`/thresholds — the contract is the six behaviors the tests state.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/recall_fast.py server/gateway/test_recall_fast.py
