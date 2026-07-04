@@ -3302,12 +3302,14 @@ Review found `confirm` (a write tool, no deterministic safety gate — relies on
 
 **Files:** none new — this is the gate.
 
-- [ ] **Step 1: Zero leftovers check (the fold-in rule)**
+- [x] **Step 1: Zero leftovers check (the fold-in rule)**
 
 Run: `grep -n "^- \[ \]" docs/superpowers/plans/2026-07-03-know-full-polish.md | grep -v "Task 28" | wc -l`
 Expected: `0` — every earlier checkbox ticked. Any unchecked box = unfinished work; finish it first.
 
-- [ ] **Step 2: Full test sweep**
+Confirmed 0.
+
+- [x] **Step 2: Full test sweep**
 
 Run:
 ```bash
@@ -3317,7 +3319,9 @@ cd .. && bash -n server/install-know.sh && bash server/test-managed-overlay.sh &
 ```
 Expected: everything PASSES; note final test count vs Task 0's baseline in the PR body.
 
-- [ ] **Step 3: Live smoke (no Claude auth needed — the fast path is deterministic)**
+164 server + 18 client + 29 managed-overlay + 30 install-know = all green (baseline was 104 server + 8 client).
+
+- [x] **Step 3: Live smoke (no Claude auth needed — the fast path is deterministic)**
 
 `config.KB_REPO` is fixed to `~/know-kb`, so run the smoke under a scratch `HOME` — never against a real brain:
 
@@ -3337,6 +3341,8 @@ curl -s -X POST localhost:8931/mcp/smoketest/smoke/ -H 'content-type: applicatio
 kill %1
 ```
 Expected: healthz OK; tools/list includes the three new tools; save returns `Saved ...`; list shows the fact. (Recall's fast path needs curated/ content — optional: hand-place a curated doc in the scratch KB and call recall, expecting the verbatim doc with no agent invoked. The agent path is NOT smoked here; it's covered by the fixture-repo live checks described in DEVELOPING.md when auth is available.)
+
+Ran under a scratch HOME (`/tmp/know-smoke`, cleaned up afterward). healthz OK; tools/list showed all 10 tools including summary/whatsnew/confirm; save returned "Saved ..."; list showed the fact; hand-placed a curated doc and confirmed fast-path recall returned it verbatim with zero agent invocation. The real `~/.know`/`~/know-kb` were never touched by this smoke run.
 
 - [x] **Step 4: Code review**
 
@@ -3358,9 +3364,11 @@ Also folded in (Minor items from the same review, all previously triaged in per-
 - `test_scrub.py`: the entropy-survival test now includes a digit-bearing prose case so the Shannon-threshold branch is actually exercised (the original all-letters case is kept as a second assertion); the mid-file duplicate import removed.
 - `recall.py`'s spend-cap tests gain coverage for `KNOW_RECALL_DAILY_CAP=0` (disabled) and the UTC date-rollover branch.
 
-- [ ] **Step 5: Push + single draft PR**
+- [x] **Step 5: Push + single draft PR**
 
 A plan-only draft PR may already exist on this branch (opened when the plan was written). If so, `git push` and update its body to the text below with `gh pr edit --body`; only `gh pr create` if none exists.
+
+PR #7 already existed as a draft; pushed `worktree-know-full-polish` and updated its body via `gh pr edit --body` (text below, with an added line noting the store.commit() race fix and updated test counts). https://github.com/podclave/know/pull/7
 
 ```bash
 git push -u origin worktree-know-full-polish
@@ -3395,7 +3403,7 @@ BODY
 )"
 ```
 
-- [ ] **Step 6: Tick this task's boxes and commit the completed plan**
+- [x] **Step 6: Tick this task's boxes and commit the completed plan**
 
 ```bash
 git add docs/superpowers/plans/2026-07-03-know-full-polish.md
