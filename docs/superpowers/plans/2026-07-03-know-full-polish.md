@@ -631,7 +631,7 @@ Deterministic age/staleness primitives everything later builds on (recall flags,
   - `stale_facts(repo, days: int | None = None) -> list[tuple[str, str, int]]` — (filename, title, age_days)
   - `kb_snapshot(repo)` gains a `"stale_facts": int` key.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_kb_stats.py`:
 
@@ -668,12 +668,12 @@ def test_stale_days_env_override(monkeypatch):
     assert stale_days() == 365
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_kb_stats.py -q`
 Expected: FAIL — imports missing.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/kb_stats.py`, add at top `import os` and `from datetime import datetime, timezone`, then:
 
@@ -723,12 +723,12 @@ def stale_facts(repo: Path, days: int | None = None) -> list:
 
 And in `kb_snapshot`, add to the returned dict: `"stale_facts": len(stale_facts(repo)),`
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_kb_stats.py test_app.py test_wake.py -q`
 Expected: ALL PASS (`test_wake`'s `_snapshot` fake doesn't need the new key; nothing asserts snapshot key-completeness).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/kb_stats.py server/gateway/test_kb_stats.py

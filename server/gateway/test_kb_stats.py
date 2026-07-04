@@ -1,5 +1,11 @@
 """KB inventory helpers."""
-from kb_stats import fact_counts, kb_snapshot, secretary_behind
+from datetime import datetime, timedelta, timezone
+
+from kb_stats import fact_counts, kb_snapshot, secretary_behind, fact_age_days, stale_days, stale_facts
+
+
+def _iso(days_ago):
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def test_fact_counts_excludes_index(tmp_path):
@@ -28,3 +34,26 @@ def test_kb_snapshot_open_contradictions(tmp_path):
     (resolved / "old.md").write_text("closed\n")
     snap = kb_snapshot(tmp_path)
     assert snap["open_contradictions"] == 1
+
+
+def test_fact_age_days():
+    assert fact_age_days({"timestamp": _iso(10)}) in (9, 10)
+    assert fact_age_days({"timestamp": "not-a-date"}) is None
+    assert fact_age_days({}) is None
+
+
+def test_stale_facts_lists_only_old_curated(tmp_path):
+    d = tmp_path / "curated"; d.mkdir(parents=True)
+    (d / "old.md").write_text(f"---\ntype: Fact\ntitle: Old thing\ntimestamp: '{_iso(500)}'\n---\nbody\n")
+    (d / "new.md").write_text(f"---\ntype: Fact\ntitle: New thing\ntimestamp: '{_iso(5)}'\n---\nbody\n")
+    (d / "index.md").write_text("# index\n")
+    out = stale_facts(tmp_path)
+    assert [(n, t) for n, t, _a in out] == [("old.md", "Old thing")]
+    assert kb_snapshot(tmp_path)["stale_facts"] == 1
+
+
+def test_stale_days_env_override(monkeypatch):
+    monkeypatch.setenv("KNOW_STALE_DAYS", "30")
+    assert stale_days() == 30
+    monkeypatch.setenv("KNOW_STALE_DAYS", "junk")
+    assert stale_days() == 365
