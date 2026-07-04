@@ -19,6 +19,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+import alerts
 import config
 from mcp_endpoint import build_router
 from recall import recall as recall_agent
@@ -139,6 +140,8 @@ async def _curate(reason: str) -> dict:
             await _sprite_api("DELETE", f"/v1/tasks/{KEEPALIVE}")
         except Exception:  # noqa: BLE001
             pass
+    if isinstance(result, dict) and result.get("status") == "error":
+        alerts.alert(f"secretary pass failed: {result.get('reason', 'unknown')}")
     # Self-retrigger: a pass is budget/turn-bounded, so a backlog bigger than one pass
     # can drain (e.g. a bulk ingest) leaves raw/ non-empty. Re-fire soon so it drains in
     # minutes rather than one chunk per hourly wake run. Guarded on real progress

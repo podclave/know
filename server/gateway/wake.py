@@ -13,13 +13,11 @@ can't run, the reconcile pass surfaces it as an error here (and alerts); routine
 and recalls surface it as a loud tool error. Make sure `claude` works on this box.
 """
 import json
-import os
 import sys
 import time
 
-import httpx
-
 import config
+from alerts import alert as _alert
 from kb_stats import kb_snapshot
 from secretary import run_pass
 from store import _git
@@ -30,17 +28,6 @@ def _last_secretary_age(repo) -> float | None:
     out = _git(repo, "log", "--format=%ct", f"--author={config.SECRETARY_IDENTITY[1]}",
                "-1", check=False).stdout.strip()
     return (time.time() - float(out)) if out else None
-
-
-def _alert(text: str) -> None:
-    """Best-effort out-of-band alert (Slack webhook) — no-op without KNOW_ALERT_WEBHOOK."""
-    hook = (os.environ.get("KNOW_ALERT_WEBHOOK") or "").strip()
-    if not hook:
-        return
-    try:
-        httpx.post(hook, json={"text": f"[know:{config.NAME}] {text}"}, timeout=10)
-    except Exception:
-        pass
 
 
 def wake(repo) -> dict:

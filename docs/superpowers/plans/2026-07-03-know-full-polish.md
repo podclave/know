@@ -423,7 +423,7 @@ git commit -m "fix(curation): one fact per file everywhere; repeat claims fold i
 - Consumes: `config.NAME`.
 - Produces: `alerts.alert(text: str) -> None` (best-effort Slack webhook via `KNOW_ALERT_WEBHOOK`; silent no-op without it). Tasks 6 and 13 also call it.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_app.py` (matching its existing async/monkeypatch style):
 
@@ -446,12 +446,12 @@ def test_curate_benign_statuses_do_not_alert(monkeypatch):
     assert calls == []
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_app.py -q`
 Expected: FAIL — `app.alerts` doesn't exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Create `server/gateway/alerts.py`:
 
@@ -485,12 +485,12 @@ In `app.py`: add `import alerts` at the imports; in `_curate`, after `result = a
         alerts.alert(f"secretary pass failed: {result.get('reason', 'unknown')}")
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_app.py test_wake.py -q`
 Expected: ALL PASS (test_wake still patches `wake._alert`, which is now the imported alias).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/alerts.py server/gateway/wake.py server/gateway/app.py server/gateway/test_app.py

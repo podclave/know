@@ -56,3 +56,21 @@ def test_viewer_url_unconfigured_is_honest(tmp_path, monkeypatch):
     assert "sk3" not in out  # don't leak the secret in a URL we can't actually build
 
 
+def test_curate_error_alerts(monkeypatch):
+    import app as app_mod
+    calls = []
+    monkeypatch.setattr(app_mod.alerts, "alert", lambda t: calls.append(t))
+    monkeypatch.setattr(app_mod, "run_pass", lambda repo: {"status": "error", "reason": "agent exploded"})
+    asyncio.run(app_mod._curate("test"))
+    assert calls and "agent exploded" in calls[0]
+
+
+def test_curate_benign_statuses_do_not_alert(monkeypatch):
+    import app as app_mod
+    calls = []
+    monkeypatch.setattr(app_mod.alerts, "alert", lambda t: calls.append(t))
+    monkeypatch.setattr(app_mod, "run_pass", lambda repo: {"status": "noop", "reason": "nothing_new"})
+    asyncio.run(app_mod._curate("test"))
+    assert calls == []
+
+
