@@ -1773,7 +1773,9 @@ Replace `client-plugin/hooks/hooks.json` with:
 
 (The single quotes around `${user_config.mcp_url}` matter: if Claude Code interpolates plugin user-config there, the URL arrives intact; if it does NOT, the shell passes the literal text through — no bad-substitution error — and `_url()` rejects it via the `"${" in u` check, falling back to the managed-overlay env vars.)
 
-- [ ] **Step 4: Run tests + a live interpolation probe**
+- [x] **Step 4: Run tests + a live interpolation probe**
+
+> **Probe resolution (recorded during execution):** tests pass; the live headless probe was inconclusive (hooks registered under `--debug hooks`, but headless `-p` runs gave no affirmative evidence the SessionStart subprocess completed). The official plugins reference (code.claude.com/docs/en/plugins-reference, "User configuration") states `${user_config.KEY}` IS substituted in hook commands, so the interpolation works and **no fold-in is needed** — hooks.json ships with the `KNOW_MCP_URL='${user_config.mcp_url}'` prefix, which is failsafe either way (`_url()` rejects unexpanded `${` and falls back to the managed-overlay env).
 
 Run: `cd client-plugin && python3 -m pytest test_session_start.py test_nudge.py -q`
 Expected: ALL PASS.
