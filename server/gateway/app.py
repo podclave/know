@@ -51,9 +51,12 @@ class Handlers:
             return ("The viewer URL is <brain-host>/viewer/<secret>/ — but this brain's "
                     "public URL isn't configured, so I can't fill it in. Set KNOW_PUBLIC_URL "
                     "on the service (re-run the installer) and ask again.")
+        sec = config.VIEWER_SECRET or config.SECRET
         return (f"Browse this brain's knowledge graph (the OKF visualizer) at:\n"
-                f"{base}/viewer/{config.SECRET}/\n"
-                "Open it in a browser. Treat the URL like a password — it carries the team secret.")
+                f"{base}/viewer/{sec}/\n"
+                + ("This is the READ-ONLY viewer secret — safe to share with people "
+                   "who should browse but not write.\n" if config.VIEWER_SECRET else
+                   "Treat the URL like a password — it carries the team secret.\n"))
 
     async def save(self, title, body, type, tags, source, attribution) -> str:
         r = await asyncio.to_thread(self.store.save, title, body, type, tags, source, attribution)
@@ -233,7 +236,8 @@ def _viewer_html() -> str:
 
 
 async def _viewer(path_secret: str):
-    if not (config.SECRET and hmac.compare_digest(path_secret.encode(), config.SECRET.encode())):
+    valid = [s for s in (config.SECRET, config.VIEWER_SECRET) if s]
+    if not any(hmac.compare_digest(path_secret.encode(), s.encode()) for s in valid):
         return JSONResponse({"detail": "not found"}, status_code=404)
     html = await asyncio.to_thread(_viewer_html)
     return HTMLResponse(html)

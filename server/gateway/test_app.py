@@ -84,3 +84,24 @@ def test_save_echo_includes_duplicate_warning(monkeypatch, tmp_path):
     monkeypatch.setattr(app_mod, "note_write", lambda n=1: None, raising=False)
     out = asyncio.run(h.save("T", "b", None, [], None, "alice"))
     assert "Existing fact" in out and "duplicate" in out.lower()
+
+
+def test_viewer_accepts_readonly_secret(monkeypatch):
+    import app as app_mod
+    monkeypatch.setattr(app_mod.config, "SECRET", "mainsecret")
+    monkeypatch.setattr(app_mod.config, "VIEWER_SECRET", "viewonly")
+    monkeypatch.setattr(app_mod, "_viewer_html", lambda: "<html>ok</html>")
+    resp = asyncio.run(app_mod._viewer("viewonly"))
+    assert resp.status_code == 200
+    resp = asyncio.run(app_mod._viewer("wrong"))
+    assert resp.status_code == 404
+
+
+def test_viewer_tool_hands_out_readonly_url(monkeypatch):
+    import app as app_mod
+    monkeypatch.setattr(app_mod.config, "SECRET", "mainsecret")
+    monkeypatch.setattr(app_mod.config, "VIEWER_SECRET", "viewonly")
+    monkeypatch.setattr(app_mod.config, "PUBLIC_URL", "https://brain.example")
+    h = app_mod.Handlers(Path("/nonexistent"))
+    out = asyncio.run(h.viewer(""))
+    assert "/viewer/viewonly/" in out and "mainsecret" not in out

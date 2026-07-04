@@ -287,6 +287,15 @@ if [ ! -f "$SECRET_FILE" ]; then
 fi
 SECRET="$(cat "$SECRET_FILE")"
 
+# Read-only viewer secret — valid for /viewer/ only, safe to share more widely
+# than the connector URL since it can't reach the MCP write tools.
+VIEWER_SECRET_FILE="$STATE_DIR/viewer-secret"
+if [ ! -f "$VIEWER_SECRET_FILE" ]; then
+  openssl rand -hex 24 > "$VIEWER_SECRET_FILE"; chmod 600 "$VIEWER_SECRET_FILE"
+  log "minted a read-only viewer secret"
+fi
+VIEWER_SECRET="$(cat "$VIEWER_SECRET_FILE")"
+
 # --- 5. KB data repo: adopt-or-seed (init fresh / restore from remote / reuse) --
 setup_kb
 ok "KB repo ready ($KB_REPO)"
@@ -299,7 +308,7 @@ ok "KB repo ready ($KB_REPO)"
 # var, the recall smoke warns clearly and the operator can add it to ENVS themselves.
 # PATH lets the secretary agent subprocess + git resolve under the service's otherwise-
 # minimal environment. The gateway reads KNOW_* from this env.
-ENVS="HOME=$HOME,PATH=$PATH,KNOW_SECRET=$SECRET,KNOW_NAME=$NAME,KNOW_MODEL=$MODEL,KNOW_PUBLIC_URL=$SPRITE_URL"
+ENVS="HOME=$HOME,PATH=$PATH,KNOW_SECRET=$SECRET,KNOW_NAME=$NAME,KNOW_MODEL=$MODEL,KNOW_PUBLIC_URL=$SPRITE_URL,KNOW_VIEWER_SECRET=$VIEWER_SECRET"
 [ -n "${KNOW_RECALL_MODEL:-}" ] && ENVS="$ENVS,KNOW_RECALL_MODEL=$KNOW_RECALL_MODEL"
 [ -n "${KNOW_SECRETARY_MODEL:-}" ] && ENVS="$ENVS,KNOW_SECRETARY_MODEL=$KNOW_SECRETARY_MODEL"
 [ -n "${KNOW_ALERT_WEBHOOK:-}" ] && ENVS="$ENVS,KNOW_ALERT_WEBHOOK=$KNOW_ALERT_WEBHOOK"
@@ -426,10 +435,10 @@ cat <<EOF
   -------------------------------------------------------------------
   Browse the brain as an interactive knowledge graph (OKF visualizer) at:
 
-      $SPRITE_URL/viewer/$SECRET/
+      $SPRITE_URL/viewer/$VIEWER_SECRET/
 
-  (same secret-in-path; open in a browser — click a node to read the fact and
-  follow its cross-links.)
+  (read-only — safe to share more widely than the connector URL; open in a
+  browser — click a node to read the fact and follow its cross-links.)
   -------------------------------------------------------------------
   Heartbeat (off-box reconcile): a spun-down box can't cron itself, so schedule this
   command to run hourly — it pulls the mirror remote and reconciles any off-box edits:

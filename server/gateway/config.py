@@ -23,6 +23,10 @@ KB_REPO = (Path.home() / "know-kb")
 # Teammate-facing secret that lives in the MCP URL path (the credential).
 SECRET = os.environ.get("KNOW_SECRET", "").strip()
 
+# Optional READ-ONLY secret, valid for /viewer/ only — share the graph without
+# sharing write access to the brain. Empty = viewer rides the main secret.
+VIEWER_SECRET = os.environ.get("KNOW_VIEWER_SECRET", "").strip()
+
 # Human-readable brain name (set by the installer's --name; shown in healthz/wake/viewer).
 NAME = os.environ.get("KNOW_NAME", "know").strip() or "know"
 

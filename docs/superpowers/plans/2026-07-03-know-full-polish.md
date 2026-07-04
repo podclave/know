@@ -2817,7 +2817,7 @@ Sharing the graph shouldn't grant write access to the brain. A second secret is 
 - Consumes: the existing `hmac.compare_digest` gate in `app._viewer`.
 - Produces: `config.VIEWER_SECRET` (env `KNOW_VIEWER_SECRET`, may be empty = feature off); viewer URLs built with the read-only secret when present.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_app.py`:
 
@@ -2845,12 +2845,12 @@ def test_viewer_tool_hands_out_readonly_url(monkeypatch):
 
 (`test_app.py` needs `from pathlib import Path` if absent.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_app.py -q`
 Expected: FAIL — `config.VIEWER_SECRET` missing.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `server/gateway/config.py`, after `SECRET`:
 
@@ -2892,12 +2892,12 @@ VIEWER_SECRET="$(cat "$VIEWER_SECRET_FILE")"
 
 append `,KNOW_VIEWER_SECRET=$VIEWER_SECRET` to the `ENVS=` line, and on the onboarding card (~line 425) change the viewer URL to `$SPRITE_URL/viewer/$VIEWER_SECRET/` with the note `(read-only — safe to share more widely than the connector URL)`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_app.py -q && cd ../.. && bash -n server/install-know.sh`
 Expected: ALL PASS; `bash -n` exits 0.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/config.py server/gateway/app.py server/gateway/test_app.py server/install-know.sh
