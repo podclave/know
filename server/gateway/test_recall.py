@@ -123,3 +123,26 @@ def test_agent_recall_daily_cap(repo, monkeypatch):
     asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))       # 1st: ok
     with pytest.raises(RuntimeError, match="budget exhausted"):
         asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))   # 2nd: capped
+
+
+def test_daily_cap_zero_disables_the_cap(repo, monkeypatch):
+    monkeypatch.setenv("KNOW_RECALL_DAILY_CAP", "0")
+    (repo / "curated" / "fact.md").write_text("---\ntype: Fact\ntitle: X\n---\nbody\n")
+    _patch_collect(monkeypatch, AgentResult(text="answer"))
+    for _ in range(5):  # would trip a cap of 1 several times over; must all succeed
+        out = asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))
+        assert out == "answer"
+
+
+def test_stale_spend_date_resets_count_instead_of_carrying_over(repo, monkeypatch):
+    """The spend file's date is yesterday (or any non-today date) with a count already
+    at/over today's cap — `_agent_recalls_today` must treat that as 0 for today, not
+    carry the stale count forward and wrongly trip the cap."""
+    monkeypatch.setenv("KNOW_RECALL_DAILY_CAP", "1")
+    (repo / "curated" / "fact.md").write_text("---\ntype: Fact\ntitle: X\n---\nbody\n")
+    _patch_collect(monkeypatch, AgentResult(text="answer"))
+    state = recall_mod.config.STATE_DIR
+    state.mkdir(parents=True, exist_ok=True)
+    (state / "recall-spend.json").write_text('{"date": "2020-01-01", "count": 999}')
+    out = asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))
+    assert out == "answer"

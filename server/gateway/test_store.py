@@ -95,6 +95,35 @@ def test_supersede_unknown_id_raises(store):
         store.supersede("notreal")
 
 
+def test_save_does_not_sweep_forbidden_untracked_file_into_commit(store):
+    """save() runs WITHOUT secretary_lock (capture must stay always-accept). If a
+    curation pass's agent has written a forbidden path into the working tree (not yet
+    reverted by enforce_whitelist, which only runs after the agent returns) at the
+    exact moment a concurrent save() commits, a bare `git add -A` would sweep that
+    forbidden write into the capture's commit — a commit that never goes through
+    enforce_whitelist. commit() must stage only the caller's own path."""
+    store.save("Baseline fact", "baseline body", attribution="alice")
+    (store.repo / "evil.txt").write_text("forbidden")
+    store.save("Second fact", "second body", attribution="alice")
+    status = _git(store.repo, "status", "--porcelain").stdout
+    assert "evil.txt" in status          # still untracked, never staged
+    show = _git(store.repo, "show", "--stat", "HEAD").stdout
+    assert "evil.txt" not in show        # never swept into HEAD
+
+
+def test_supersede_does_not_sweep_forbidden_untracked_file_into_commit(store):
+    """supersede() also runs WITHOUT secretary_lock — same forbidden-write hazard as
+    save() (see above). The git mv it performs already stages the rename; nothing
+    else should be staged."""
+    saved = store.save("Old fact", "this is outdated", attribution="alice")
+    (store.repo / "evil.txt").write_text("forbidden")
+    store.supersede(saved["id"], by="some new fact", attribution="alice")
+    status = _git(store.repo, "status", "--porcelain").stdout
+    assert "evil.txt" in status
+    show = _git(store.repo, "show", "--stat", "HEAD").stdout
+    assert "evil.txt" not in show
+
+
 def test_render_parse_roundtrip():
     meta = {"type": "Decision", "title": "T", "description": "one-liner",
             "tags": ["one", "two"], "timestamp": "2026-06-17T00:00:00Z",

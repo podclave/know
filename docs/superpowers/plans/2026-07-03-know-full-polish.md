@@ -3338,9 +3338,25 @@ kill %1
 ```
 Expected: healthz OK; tools/list includes the three new tools; save returns `Saved ...`; list shows the fact. (Recall's fast path needs curated/ content — optional: hand-place a curated doc in the scratch KB and call recall, expecting the verbatim doc with no agent invoked. The agent path is NOT smoked here; it's covered by the fixture-repo live checks described in DEVELOPING.md when auth is available.)
 
-- [ ] **Step 4: Code review**
+- [x] **Step 4: Code review**
 
 Invoke the `superpowers:requesting-code-review` skill against the full branch diff (`git diff main...HEAD`). Triage findings per `superpowers:receiving-code-review`; apply the fold-in rule to anything real (new checkbox steps here, fixed in this PR, re-run the affected tests).
+
+The final whole-branch review (dispatched on the most capable available model) found the branch's 7 prior per-task fix rounds all complete and consistent, no new Critical issues, one Important finding, and several already-triaged Minor items. Human decision: fix the Important finding in this PR (folded in as Step 4a below); the Minor items are addressed alongside it.
+
+- [x] **Step 4a (folded in from the final whole-branch review): scope `store.commit()`'s `git add` for unlocked writers**
+
+`store.commit()` unconditionally ran `git add -A` before committing. Two callers — `GitStore.save` and `GitStore.supersede` — run WITHOUT `secretary_lock` (by design: capture must stay always-accept, never blocked on curation activity). If a curation pass's agent has written a forbidden path into the working tree (not yet reverted by `enforce_whitelist`, which only runs after the agent returns) at the exact moment a concurrent `save`/`supersede` call commits, `git add -A` would sweep that forbidden write into the capture's commit — a path that never goes through `enforce_whitelist`, defeating the write-whitelist guarantee. `resolve_contradiction`/`confirm` are unaffected (both already hold `secretary_lock`, mutually exclusive with a running pass).
+
+Fix: `store.commit(repo, message, identity, paths=None)` gains an explicit `paths` parameter — when given, stages exactly those paths (`git add --`) instead of everything; `None` preserves the old `-A` behavior for existing lock-protected callers. `save`/`supersede` pass their own single target path, so a commit can never contain more than what the caller itself wrote, regardless of any other in-flight process's uncommitted working-tree state.
+
+Also folded in (Minor items from the same review, all previously triaged in per-task reviews, addressed here rather than left open):
+- `config.pinned_model_ids` docstring corrected — `boot_check.py` deliberately has no model-resolution gate to loop over (Task 21's sanctioned deviation); the docstring no longer implies one exists.
+- `secretary._represented`'s docstring wording ("majority") corrected to match the actual `max(2, (n+1)//2)` threshold (accepts exactly half at even counts, not a strict majority).
+- `resolve_contradiction`'s docstring now mentions the `keep` branch's `rejected_claims` stamping side effect.
+- `Handlers.confirm`'s description/docstring notes that confirming a fact also closes any open contradiction targeting it (human-edit-wins semantics, per `resolve_contradictions`) — a documentation clarification, not a behavior change.
+- `test_scrub.py`: the entropy-survival test now includes a digit-bearing prose case so the Shannon-threshold branch is actually exercised (the original all-letters case is kept as a second assertion); the mid-file duplicate import removed.
+- `recall.py`'s spend-cap tests gain coverage for `KNOW_RECALL_DAILY_CAP=0` (disabled) and the UTC date-rollover branch.
 
 - [ ] **Step 5: Push + single draft PR**
 

@@ -75,24 +75,31 @@ def test_private_key_block_redacted():
     assert "MIIE" not in out
 
 
-from scrub import scrub, scrubbed
-
-
 def test_high_entropy_base64ish_token_redacted():
     # random mixed-class token, no known prefix — the pattern list alone misses it
     tok = "q7Rf2LxP9zVm4KsW8nJd3TbY6hQe1AoU"
-    out = scrub(f"the deploy key is {tok} ok")
+    out = gateway_scrub.scrub(f"the deploy key is {tok} ok")
     assert tok not in out
     assert "[REDACTED-HIGH-ENTROPY]" in out
 
 
 def test_prose_and_identifiers_survive_entropy_check():
+    # No-digit case: the entropy regex's digit lookahead never matches at all, so
+    # this alone never exercises the Shannon-entropy branch.
     s = ("The deployment pipeline configuration uses KubernetesDeploymentManager "
          "and ApplicationLoadBalancerController for traffic management.")
-    assert scrub(s) == s
+    assert gateway_scrub.scrub(s) == s
+    # Digit-bearing case: these CamelCase identifiers-with-version-numbers DO match
+    # the entropy regex's mixed-class lookahead (len>=28, upper+lower+digit), so this
+    # actually reaches the Shannon-entropy check — and scores well under the 4.5
+    # bits/char threshold (real prose/identifiers are far less random than base64).
+    s2 = ("The service ApplicationLoadBalancerController2024 handles routing, "
+          "DatabaseConnectionPoolManagerV2Production01 controls pool sizing, and "
+          "NotificationServiceDispatcherFactory2023 wires up email delivery.")
+    assert gateway_scrub.scrub(s2) == s2
 
 
 def test_scrubbed_returns_replacement_count():
-    clean, n = scrubbed("token=abc123SECRETxyz and sk-ant-abcdefghijklm")
+    clean, n = gateway_scrub.scrubbed("token=abc123SECRETxyz and sk-ant-abcdefghijklm")
     assert n >= 1
     assert "sk-ant-" not in clean

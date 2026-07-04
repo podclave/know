@@ -126,7 +126,9 @@ TOOLS = [
        "timestamp under the user's name. Use when the user verifies a stale/old "
        "fact is still accurate (e.g. during /know:review). The USER must confirm "
        "it; never call this on a guess. Identify the fact by id, filename slug, "
-       "or exact title.",
+       "or exact title. Side effect: since this commits under the user's own "
+       "identity, it also closes any open contradiction already filed against the "
+       "fact (human-edit-wins) — not just its freshness.",
        {"id": _STR("Fact id, curated filename slug, or exact title")},
        required=["id"]),
 ]

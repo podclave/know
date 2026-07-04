@@ -346,6 +346,11 @@ def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | 
     """Resolve an open contradiction from the conversational surface — no git, no file
     editing for the user (spec §13.4). `decision`:
       - 'keep'    : the existing curated fact stands; the conflicting claim was wrong.
+                    Also stamps the rejected claim(s) onto the curated target's
+                    `rejected_claims` frontmatter, so a future curation pass (whose
+                    prompt is instructed to read that field) won't re-file the same
+                    claim as a fresh contradiction unless materially new evidence
+                    shows up.
       - 'replace' : the curated fact is updated to `text` (the corrected fact).
     Either way the record is archived to contradictions/resolved/ (never rm), stamped
     with who decided, the decision, and when. A 'replace' edit is committed under the
@@ -454,10 +459,12 @@ def _sig_tokens(meta: dict, body: str, cap: int = 10) -> list:
 
 
 def _represented(repo: Path, raw_rel: str, target_text: str) -> bool:
-    """Is the gist of a raw fact verifiably present in `target_text`? Majority of the
-    fact's distinctive tokens (title + rare body tokens) must appear. A fact with
-    NOTHING distinctive to check is DEFERRED (returns False) — deferring is cheap;
-    wrongly evicting a fact from raw/ silently drops it from the read path."""
+    """Is the gist of a raw fact verifiably present in `target_text`? At least half
+    of the fact's distinctive tokens (title + rare body tokens), rounding up, with a
+    floor of 2 (a single-token fact needs just that one) — so an even token count
+    is satisfied by exactly half, not a strict majority. A fact with NOTHING
+    distinctive to check is DEFERRED (returns False) — deferring is cheap; wrongly
+    evicting a fact from raw/ silently drops it from the read path."""
     from store import parse_md
     if not target_text:
         return False

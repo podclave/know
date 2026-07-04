@@ -113,6 +113,13 @@ class Handlers:
                 f"contradictions/resolved/ as an audit trail.")
 
     async def confirm(self, ident, attribution) -> str:
+        """Re-stamp a curated fact's freshness under the caller's own (non-bot)
+        identity. Because that commit touches curated/<file> under a human identity,
+        the next curation pass's `human_protected_files` scan classifies it as a
+        human edit to that file — which also makes `resolve_contradictions` dequeue
+        any PRE-EXISTING open contradiction targeting the same file (human-edit-wins,
+        spec §13.4): confirming a fact closes disputes on it as a side effect, not
+        just refreshing its timestamp."""
         try:
             r = await asyncio.to_thread(self.store.confirm, ident, attribution)
         except ValueError as e:

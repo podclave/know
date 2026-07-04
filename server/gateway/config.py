@@ -65,7 +65,14 @@ def secretary_model_id() -> str:
 
 
 def pinned_model_ids() -> set:
-    """Every distinct model the brain runs — the boot check verifies each resolves."""
+    """Every distinct model id the brain runs, deduped (env-driven: KNOW_MODEL /
+    KNOW_RECALL_MODEL / KNOW_SECRETARY_MODEL, falling back to the build-time
+    default). boot_check.py does NOT loop over these to verify resolution — it has
+    no model-resolution gate at all (the API-key REST auth/model check it would have
+    used was deliberately dropped pre-branch; the install-time save+recall smoke
+    test is the real auth+model check). This function exists purely so callers that
+    need the full set of pinned ids (e.g. install/status tooling) don't have to
+    re-derive it."""
     return {model_id(), recall_model_id(), secretary_model_id()}
 
 

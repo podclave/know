@@ -43,10 +43,26 @@ def _git(repo: Path, *args, identity=None, check=True) -> subprocess.CompletedPr
     return subprocess.run(cmd, capture_output=True, text=True, check=check)
 
 
-def commit(repo: Path, message: str, identity) -> str | None:
-    """Stage everything and commit under `identity`. Returns the new HEAD sha, or
-    None if there was nothing to commit (idempotent re-saves don't error)."""
-    _git(repo, "add", "-A")
+def commit(repo: Path, message: str, identity, paths=None) -> str | None:
+    """Stage and commit under `identity`. Returns the new HEAD sha, or None if there
+    was nothing to commit (idempotent re-saves don't error).
+
+    `paths=None` (default) stages everything (`git add -A`) — safe only for callers
+    that hold `secretary_lock` (resolve_contradiction, confirm), since that lock is
+    mutually exclusive with a running curation pass, so there's no other in-flight
+    writer whose uncommitted working-tree state `-A` could sweep in.
+
+    `save`/`supersede` run WITHOUT that lock (capture must stay always-accept, never
+    blocked on curation activity), so a curation pass's agent could have an
+    as-yet-unreverted forbidden write sitting in the tree (enforce_whitelist only
+    runs after the agent returns). Those callers must pass `paths` explicitly: a
+    non-empty list stages exactly those paths (`git add --`); an empty list adds
+    nothing further (e.g. supersede's `git mv` already staged the rename) — either
+    way, a commit here can never contain more than what the caller itself wrote."""
+    if paths is None:
+        _git(repo, "add", "-A")
+    elif paths:
+        _git(repo, "add", "--", *paths)
     if _git(repo, "diff", "--cached", "--quiet", check=False).returncode == 0:
         return None
     _git(repo, "commit", "-m", message, identity=identity)
@@ -191,7 +207,7 @@ class GitStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_md(meta, body))
         msg = f"capture: {title} [{attribution}/{surface}]"
-        commit(self.repo, msg, CAPTURE_IDENTITY)
+        commit(self.repo, msg, CAPTURE_IDENTITY, paths=[rel])
         push_mirror(self.repo)
         return {"status": "saved", "id": fid, "title": title, "path": rel,
                 "possible_duplicates": dupes}
@@ -236,7 +252,7 @@ class GitStore:
             f.rename(dest)
         note = f"superseded by {by}" if by else "superseded"
         msg = f"capture: {note}: {meta.get('title', fact_id)} [{attribution}]"
-        commit(self.repo, msg, CAPTURE_IDENTITY)
+        commit(self.repo, msg, CAPTURE_IDENTITY, paths=[])
         push_mirror(self.repo)
         return {"status": "superseded", "id": fact_id, "by": by,
                 "title": meta.get("title", fact_id)}
