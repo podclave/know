@@ -89,9 +89,13 @@ echo "old_viewer_secret_content" > "$STATE_TEST/viewer-secret"
 [ -f "$STATE_TEST/secret" ] && ok "created test secret file" || no "failed to create secret"
 [ -f "$STATE_TEST/viewer-secret" ] && ok "created test viewer-secret file" || no "failed to create viewer-secret"
 
-# Test that --rotate-secret flag is accepted by the parser (no unknown flag error)
-out="$(bash "$INSTALL" --rotate-secret --no-remote 2>&1 || true)"; rc=$?
-echo "$out" | grep -q "unknown flag.*--rotate-secret" && no "--rotate-secret should be a valid flag" || ok "--rotate-secret flag is accepted"
+# Test that --rotate-secret flag is accepted by the parser (no unknown flag error) —
+# run under the KNOW_SETUP_TEST=1 seam against a throwaway KB dir. This NEVER invokes
+# the real installer path (secret mint/rotate, service, $HOME) — arg parsing happens
+# BEFORE the seam check, so an "unknown flag" die still surfaces as a nonzero exit here.
+out="$(KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kb-rotate" bash "$INSTALL" --rotate-secret --no-remote 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok "--rotate-secret + --no-remote exits 0 under the test seam" || { no "exit $rc"; echo "$out"; }
+echo "$out" | grep -qi "unknown flag" && no "--rotate-secret should be a valid flag" || ok "--rotate-secret flag is accepted (no unknown-flag error)"
 
 # Test that the rotation block deletes both files (extract and run the rotation logic)
 ROTATE_SECRET=1; SECRET_FILE="$STATE_TEST/secret"

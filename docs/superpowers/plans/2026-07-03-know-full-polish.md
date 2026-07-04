@@ -2960,6 +2960,10 @@ git add server/install-know.sh server/test-install-know.sh
 git commit -m "feat(install): --rotate-secret mints fresh connector + viewer secrets in one step"
 ```
 
+- [x] **Step 5 (folded in from review): hermetic rotate-secret test**
+
+Review found the flag test invoked the real installer unsandboxed (it rotated this dev box's live secrets once). The test now runs under the `KNOW_SETUP_TEST=1` seam with a tmp `KNOW_KB_REPO`; the rotate block's rm logic stays covered by the existing sandboxed inline check.
+
 ---
 
 ### Task 25: Plugin + managed-overlay metadata catch-up
