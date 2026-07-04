@@ -1517,7 +1517,7 @@ git commit -m "feat(whatsnew): git-history activity feed as an MCP tool"
 - Consumes: `activity.whatsnew`, `kb_stats.kb_snapshot`, `wake.mirror_lag`, `wake._alert`.
 - Produces: `wake.digest(repo) -> str`; CLI `python wake.py --digest` (prints the digest and posts it via the webhook). Scheduling guidance lands in `docs/OPERATING.md` (Task 27): weekly Podclave Schedule / cron line.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_wake.py`:
 
@@ -1535,12 +1535,12 @@ def test_digest_builds_and_posts(tmp_path):
     alert.assert_not_called()   # digest() builds; main() posts
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_wake.py -q`
 Expected: FAIL — `digest` not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/wake.py`, add `from activity import whatsnew as activity_whatsnew` and:
 
@@ -1571,12 +1571,12 @@ def main():
     return 0
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_wake.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/wake.py server/gateway/test_wake.py

@@ -17,6 +17,7 @@ import sys
 import time
 
 import config
+from activity import whatsnew as activity_whatsnew
 from alerts import alert as _alert
 from kb_stats import kb_snapshot
 from secretary import run_pass
@@ -93,7 +94,25 @@ def wake(repo) -> dict:
     return out
 
 
+def digest(repo) -> str:
+    """The weekly team digest — inventory + what changed. Posted to the alert
+    webhook by `wake.py --digest` (schedule it weekly); also just printable."""
+    snap = kb_snapshot(repo)
+    head = (f"Weekly digest — {config.NAME}: {snap['curated_facts']} curated fact(s), "
+            f"{snap['open_contradictions']} open dispute(s), "
+            f"{snap.get('stale_facts', 0)} stale fact(s) awaiting re-confirm.")
+    body = activity_whatsnew(repo, 7)
+    lag = mirror_lag(repo)
+    tail = f"\n\nWARNING: mirror is {lag} commit(s) behind — backups failing." if lag else ""
+    return f"{head}\n\n{body}{tail}"
+
+
 def main():
+    if "--digest" in sys.argv[1:]:
+        text = digest(config.KB_REPO)
+        _alert(text)
+        print(text)
+        return 0
     print(json.dumps(wake(config.KB_REPO)))
     return 0
 

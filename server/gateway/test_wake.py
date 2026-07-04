@@ -124,3 +124,16 @@ def test_wake_alerts_when_mirror_stays_behind(tmp_path):
     push.assert_called()                      # it tried to heal first
     assert out["mirror_lag"] == 3
     assert any("behind" in str(c) for c in alert.call_args_list)
+
+
+def test_digest_builds_and_posts(tmp_path):
+    with patch("wake.kb_snapshot", lambda r: {"curated_facts": 4, "raw_backlog": 1,
+                                              "open_contradictions": 2, "stale_facts": 3,
+                                              "secretary_behind": False}), \
+         patch("wake.activity_whatsnew", lambda r, d: "Team brain changes ..."), \
+         patch("wake.mirror_lag", return_value=0), \
+         patch("wake._alert") as alert:
+        text = wake.digest(tmp_path)
+    assert "4 curated" in text and "2 open dispute" in text and "3 stale" in text
+    assert "Team brain changes" in text
+    alert.assert_not_called()   # digest() builds; main() posts
