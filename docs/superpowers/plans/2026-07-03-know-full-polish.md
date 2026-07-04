@@ -947,7 +947,7 @@ Wire the fast path in front of the agent: strong hits return instantly; weak hit
 - Consumes: `recall_fast.fast_recall`, `config.STATE_DIR`.
 - Produces: `recall(query, repo=None, model=None, timeout=120) -> str` (unchanged signature); `config.STATE_DIR: Path` (env `KNOW_STATE_DIR`, default `~/.know`) — Task 10 and the installer already use `~/.know`. Telemetry file: `STATE_DIR/recall-log.jsonl`, rows `{"ts", "query", "path", "strength", "chars", "cost_usd"}`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_recall.py`:
 
@@ -997,12 +997,12 @@ def test_recall_writes_telemetry(repo, monkeypatch, tmp_path):
 
 Add `import json` to the test file's imports.
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall.py -q`
 Expected: new tests FAIL (`recall_mod.config` missing / agent runs); the six existing tests still pass — their queries ("anything", "x", "kong", "a", "missing") have no curated match, so they take the agent path untouched.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/config.py`, add:
 
@@ -1070,12 +1070,12 @@ Also extend `RECALL_PROMPT`'s honesty rules with one line (agent-path citations)
 older than a year as possibly stale.
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall.py test_recall_fast.py -q`
 Expected: ALL PASS (9 recall tests: 6 existing + 3 new).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/config.py server/gateway/recall.py server/gateway/test_recall.py

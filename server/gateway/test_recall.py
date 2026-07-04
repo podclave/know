@@ -1,5 +1,6 @@
 """Recall observables — deterministic §5.5 behavior with a faked agent (no network)."""
 import asyncio
+import json
 
 import pytest
 
@@ -68,3 +69,46 @@ def test_agent_empty_text_gets_plain_no_facts_fallback(repo, monkeypatch):
     _patch_collect(monkeypatch, AgentResult(text=""))
     out = asyncio.run(recall_mod.recall("missing", repo=repo))
     assert "No relevant facts found" in out
+
+
+def _fact(repo, name, title, body):
+    (repo / "curated" / name).write_text(
+        f"---\ntype: Fact\ntitle: {title}\ndescription: {title}\n"
+        f"timestamp: '2026-06-01T00:00:00Z'\n---\n{body}\n")
+
+
+def test_strong_fast_path_skips_the_agent(repo, monkeypatch, tmp_path):
+    monkeypatch.setattr(recall_mod.config, "STATE_DIR", tmp_path / "state")
+    _fact(repo, "database.md", "Primary database is PostgreSQL 16",
+          "The team standardized on PostgreSQL 16.")
+    async def explode(*_a, **_kw):
+        raise AssertionError("agent must not run on a strong fast-path hit")
+    monkeypatch.setattr(recall_mod, "collect", explode)
+    out = asyncio.run(recall_mod.recall("what database do we use", repo=repo))
+    assert "PostgreSQL 16" in out
+
+
+def test_weak_hits_ride_along_as_agent_hints(repo, monkeypatch, tmp_path):
+    monkeypatch.setattr(recall_mod.config, "STATE_DIR", tmp_path / "state")
+    _fact(repo, "deploy.md", "Deploy pipeline", "Rollbacks use the bluegreen switcher.")
+    seen = {}
+    async def fake_collect(prompt, **kw):
+        seen["prompt"] = prompt
+        return AgentResult(text="agent answer")
+    monkeypatch.setattr(recall_mod, "collect", fake_collect)
+    out = asyncio.run(recall_mod.recall("bluegreen rollbacks", repo=repo))
+    assert out.startswith("agent answer")
+    assert "pre-scan candidates" in seen["prompt"]
+
+
+def test_recall_writes_telemetry(repo, monkeypatch, tmp_path):
+    state = tmp_path / "state"
+    monkeypatch.setattr(recall_mod.config, "STATE_DIR", state)
+    _fact(repo, "database.md", "Primary database is PostgreSQL 16", "PostgreSQL 16.")
+    async def explode(*_a, **_kw):
+        raise AssertionError("no agent")
+    monkeypatch.setattr(recall_mod, "collect", explode)
+    asyncio.run(recall_mod.recall("primary database postgresql", repo=repo))
+    log = (state / "recall-log.jsonl").read_text().strip().splitlines()
+    row = json.loads(log[-1])
+    assert row["path"] == "fast" and row["strength"] == "strong"

@@ -47,3 +47,7 @@ _DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 def model_id() -> str:
     """Resolve the pinned model id: KNOW_MODEL env (installer-set) > the build-time default."""
     return os.environ.get("KNOW_MODEL", "").strip() or _DEFAULT_MODEL
+
+
+# Gateway state dir (secret, telemetry, spend counters). Overridable for tests.
+STATE_DIR = Path(os.environ.get("KNOW_STATE_DIR", "") or (Path.home() / ".know"))

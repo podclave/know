@@ -6,12 +6,16 @@ first and raw/ on a miss, and return relevant content. The §5.5 anti-silent-rot
 observables (curated-K vs raw-M counts, empty-brain honesty, auth-invalid loud message)
 are computed deterministically here — never left to the cheap model.
 """
+import json
 import re
+import time
 from pathlib import Path
 
+import config
 from agent import RECALL_BUDGET_USD, collect
 from config import KB_REPO, model_id
 from kb_stats import fact_counts, secretary_behind
+from recall_fast import fast_recall
 
 RECALL_PROMPT = """Your ONLY job is to answer a recall query over this team knowledge base by \
 searching the files in this repository. Do NOT take any other action.
@@ -37,8 +41,23 @@ low-confidence match. Never present a guess as an established team fact.
 If one exists, you MUST prominently warn at the top that the fact is DISPUTED and \
 unresolved (summarize both sides) — never give a confident single answer when the brain \
 itself flags a pending conflict on it.
+- When you cite a fact, include its title AND its timestamp; explicitly flag any fact \
+older than a year as possibly stale.
 
 QUERY: {query}"""
+
+
+def _log_recall(query: str, path: str, strength: str, chars: int, cost=None) -> None:
+    """Append-only recall telemetry (STATE_DIR/recall-log.jsonl) — the raw material
+    for eval_recall.py and for judging the fast path's hit rate. Best-effort."""
+    try:
+        config.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        with open(config.STATE_DIR / "recall-log.jsonl", "a") as f:
+            f.write(json.dumps({"ts": round(time.time()), "query": query[:200],
+                                "path": path, "strength": strength, "chars": chars,
+                                "cost_usd": cost}) + "\n")
+    except OSError:
+        pass
 
 
 async def recall(query: str, repo: Path | None = None, model: str | None = None,
@@ -50,22 +69,39 @@ async def recall(query: str, repo: Path | None = None, model: str | None = None,
         return ("(The team knowledge base is empty — nothing has been saved yet. "
                 "This is an empty brain, not a failed lookup. If you just learned "
                 "something durable, consider calling `save`.)")
-    model = model or model_id()
-    res = await collect(RECALL_PROMPT.format(query=query), cwd=repo, model=model,
-                        allowed_tools=["Read", "Grep", "Glob"], write=False,
-                        max_turns=20, budget=RECALL_BUDGET_USD, timeout=timeout)
-    if res.is_error:
-        # Distinct, loud auth message (§5.5) vs a generic agent failure.
-        if re.search(r"auth|credential|api[\s_-]?key|401|unauthor|invalid x-api|forbidden",
-                     res.error, re.I):
-            raise RuntimeError("brain auth invalid — the box's Claude auth is "
-                               "missing/expired/over-quota; recall is down until "
-                               "`claude` works on the box again")
-        raise RuntimeError(f"recall agent failed: {res.error[:300]}")
-    text = res.text or "(No relevant facts found in the knowledge base.)"
+    # Tiered dispatch: a deterministic keyword scan of curated/ first. A strong hit
+    # (the top doc covers most of the query on identity fields) answers instantly —
+    # no agent run. A weak hit still runs the agent, but rides along as a pre-scan
+    # hint so the agent reads those candidates first instead of searching blind.
+    rendered, strength = fast_recall(repo, query)
+    if strength == "strong":
+        text = rendered
+        path, cost = "fast", None
+    else:
+        model = model or model_id()
+        hint = ""
+        if strength == "weak" and rendered:
+            hint = ("\n\nKeyword pre-scan candidates (from a deterministic scan of "
+                    "curated/ — READ these files first and verify/expand before "
+                    "searching further):\n" + rendered)
+        res = await collect(RECALL_PROMPT.format(query=query) + hint, cwd=repo,
+                            model=model, allowed_tools=["Read", "Grep", "Glob"],
+                            write=False, max_turns=20, budget=RECALL_BUDGET_USD,
+                            timeout=timeout)
+        if res.is_error:
+            # Distinct, loud auth message (§5.5) vs a generic agent failure.
+            if re.search(r"auth|credential|api[\s_-]?key|401|unauthor|invalid x-api|forbidden",
+                         res.error, re.I):
+                raise RuntimeError("brain auth invalid — the box's Claude auth is "
+                                   "missing/expired/over-quota; recall is down until "
+                                   "`claude` works on the box again")
+            raise RuntimeError(f"recall agent failed: {res.error[:300]}")
+        text = res.text or "(No relevant facts found in the knowledge base.)"
+        path, cost = "agent", res.cost_usd
     # §5.5 count signal: a curated hit can still be incomplete if raw >> curated.
     if secretary_behind(curated, raw):
         text += (f"\n\n— recall signal: {curated} curated fact(s) vs ~{raw} raw "
                  f"candidate(s). If this looks thin, the secretary may be behind; "
                  f"more unorganized facts may exist in raw/.")
+    _log_recall(query, path, strength, len(text), cost)
     return text
