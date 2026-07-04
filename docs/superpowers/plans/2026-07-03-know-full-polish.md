@@ -144,7 +144,7 @@ Two items: (a) pattern-based scrubbing misses random secrets that match no known
 - Consumes: nothing.
 - Produces: `scrub(s: str) -> str` (unchanged signature) and `scrubbed(s: str) -> tuple[str, int]` returning (clean text, replacement count). Task 17 uses `scrubbed` in `store.save`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_scrub.py`:
 
@@ -172,12 +172,12 @@ def test_scrubbed_returns_replacement_count():
     assert "sk-ant-" not in clean
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_scrub.py -q`
 Expected: FAIL — `scrubbed` not defined; high-entropy token survives.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/scrub.py`: fix the docstring (delete the two lines claiming `client-plugin/scrub.py` mirrors the patterns and that `test_scrub.py` enforces parity; replace with `Server-side only — the client plugin never scrubs; saves are scrubbed here regardless of client.`). Then add after the `SCRUB` list:
 
@@ -223,12 +223,12 @@ def scrub(s: str) -> str:
 
 (Delete the old `def scrub` loop body — `scrub` now delegates to `scrubbed`.)
 
-- [ ] **Step 4: Run the scrub suite AND the full suite**
+- [x] **Step 4: Run the scrub suite AND the full suite**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_scrub.py -q && .venv/bin/python -m pytest -q`
 Expected: ALL PASS. If any existing scrub test asserts the old docstring/behavior on a token this now redacts, update that test here and note it in the commit.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/scrub.py server/gateway/test_scrub.py
