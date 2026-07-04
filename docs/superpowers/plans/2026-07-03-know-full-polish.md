@@ -1598,7 +1598,7 @@ Inject a one-shot brain summary at session start so the model *knows what the br
 - Consumes: the MCP `summary` tool (Task 11) over plain JSON-RPC POST.
 - Produces: stdout context wrapped in `<know-brain-summary>` tags. URL resolution order: `KNOW_MCP_URL` env (hooks.json interpolation) → `KNOW_HOST`/`KNOW_SECRET`/`KNOW_USER` (the managed overlay's env). Opt-out: `KNOW_SESSION_CONTEXT=0`. Cache: `~/.claude/know-summary-<sha1(url)[:8]>.json`, TTL 3600s.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `client-plugin/test_session_start.py`:
 
@@ -1652,12 +1652,12 @@ def test_main_silent_when_fetch_fails(monkeypatch, tmp_path, capsys):
     assert capsys.readouterr().out == ""
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd client-plugin && python3 -m pytest test_session_start.py -q`
 Expected: FAIL — module doesn't exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Create `client-plugin/session_start.py`:
 
@@ -1780,7 +1780,7 @@ Expected: ALL PASS.
 
 Then probe the interpolation question (this decides a fold-in): in a scratch folder with the plugin installed (`claude plugin install know@know --scope local --config mcp_url=https://example.invalid/mcp/x/y/`), run `claude --debug hooks -p "hi"` (or start `claude` and check `/hooks` output) and observe whether the SessionStart command shows the URL expanded. **If it does not expand:** apply the fold-in rule — add a step here changing `/know:setup` (Task 15) and `README.md` (Task 27) to state that ambient context needs either the managed overlay env or `KNOW_MCP_URL` exported in the shell, and remove the `KNOW_MCP_URL='${user_config.mcp_url}'` prefix from hooks.json (leaving pure env fallback). Either way, record the observed behavior in the commit message.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client-plugin/session_start.py client-plugin/test_session_start.py client-plugin/hooks/hooks.json

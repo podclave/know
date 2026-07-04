@@ -1,5 +1,8 @@
 {
   "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "KNOW_MCP_URL='${user_config.mcp_url}' python3 \"${CLAUDE_PLUGIN_ROOT}/session_start.py\"" } ] }
+    ],
     "UserPromptSubmit": [
       { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/nudge.py\"" } ] }
     ]
