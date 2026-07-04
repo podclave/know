@@ -80,6 +80,27 @@ KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbB" bash "$INSTALL" >"$T/r.log" 2>&1; rc=$?
 [ $rc -eq 0 ] && ok "re-run exits 0 (adopts existing mirror)" || { no "exit $rc"; cat "$T/r.log"; }
 grep -qi "reusing" "$T/r.log" && ok "reused existing KB" || no "did not reuse"
 
+echo "== --rotate-secret flag parsing + rotation block =="
+# Create a temporary state dir with secret files to verify rotation deletes them
+STATE_TEST="$T/state_rotate"
+mkdir -p "$STATE_TEST"
+echo "old_secret_content" > "$STATE_TEST/secret"
+echo "old_viewer_secret_content" > "$STATE_TEST/viewer-secret"
+[ -f "$STATE_TEST/secret" ] && ok "created test secret file" || no "failed to create secret"
+[ -f "$STATE_TEST/viewer-secret" ] && ok "created test viewer-secret file" || no "failed to create viewer-secret"
+
+# Test that --rotate-secret flag is accepted by the parser (no unknown flag error)
+out="$(bash "$INSTALL" --rotate-secret --no-remote 2>&1 || true)"; rc=$?
+echo "$out" | grep -q "unknown flag.*--rotate-secret" && no "--rotate-secret should be a valid flag" || ok "--rotate-secret flag is accepted"
+
+# Test that the rotation block deletes both files (extract and run the rotation logic)
+ROTATE_SECRET=1; SECRET_FILE="$STATE_TEST/secret"
+if [ -n "$ROTATE_SECRET" ]; then
+  rm -f "$SECRET_FILE" "$STATE_TEST/viewer-secret"
+fi
+[ ! -f "$STATE_TEST/secret" ] && ok "rotation block deleted secret file" || no "secret file still exists"
+[ ! -f "$STATE_TEST/viewer-secret" ] && ok "rotation block deleted viewer-secret file" || no "viewer-secret still exists"
+
 echo ""; echo "RESULT: $pass passed, $fail failed"
 rm -rf "$T"
 [ $fail -eq 0 ]

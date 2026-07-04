@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export GIT_TERMINAL_PROMPT=0   # never prompt for git credentials — fail fast so we can offer a deploy key
 
 # --- args + config -----------------------------------------------------------
-NO_REMOTE=""; REMOTE_URL=""; NAME_ARG=""
+NO_REMOTE=""; REMOTE_URL=""; NAME_ARG=""; ROTATE_SECRET=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-remote) NO_REMOTE=1 ;;
@@ -24,8 +24,9 @@ while [ $# -gt 0 ]; do
     --remote=*) REMOTE_URL="${1#--remote=}" ;;
     --name) shift; NAME_ARG="${1:-}"; [ -n "$NAME_ARG" ] || die "--name needs a value" ;;
     --name=*) NAME_ARG="${1#--name=}" ;;
-    --*) die "unknown flag: $1 (use --name <label>, --remote <url>, or --no-remote)" ;;
-    *) die "unexpected argument: $1 (use --name <label>, --remote <url>, or --no-remote)" ;;
+    --rotate-secret) ROTATE_SECRET=1 ;;
+    --*) die "unknown flag: $1 (use --name <label>, --remote <url>, --no-remote, or --rotate-secret)" ;;
+    *) die "unexpected argument: $1 (use --name <label>, --remote <url>, --no-remote, or --rotate-secret)" ;;
   esac
   shift
 done
@@ -281,6 +282,10 @@ ok "model: $MODEL (override with KNOW_MODEL=<id>)"
 
 # --- 4. mint the secret (persisted; re-run reuses it) ------------------------
 SECRET_FILE="$STATE_DIR/secret"
+if [ -n "$ROTATE_SECRET" ]; then
+  rm -f "$SECRET_FILE" "$STATE_DIR/viewer-secret"
+  log "rotating secrets: old connector + viewer URLs are now DEAD — re-issue the card to the team"
+fi
 if [ ! -f "$SECRET_FILE" ]; then
   openssl rand -hex 24 > "$SECRET_FILE"; chmod 600 "$SECRET_FILE"
   log "minted a new secret path segment"

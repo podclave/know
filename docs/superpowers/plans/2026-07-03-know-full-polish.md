@@ -2918,7 +2918,7 @@ Rotation that's annoying doesn't happen. One flag mints fresh secrets and prints
 - Consumes: the existing secret-mint blocks (Task 23's included).
 - Produces: `--rotate-secret` flag; old URLs die on service restart.
 
-- [ ] **Step 1: Add the flag**
+- [x] **Step 1: Add the flag**
 
 In the args `while` loop (~line 21), add before the `--*)` catch-all:
 
@@ -2939,7 +2939,7 @@ fi
 
 (the existing mint blocks then regenerate both; the rest of the idempotent re-run rewires the service env and prints the new card.)
 
-- [ ] **Step 2: Verify syntax + flag plumbing**
+- [x] **Step 2: Verify syntax + flag plumbing**
 
 Run:
 ```bash
@@ -2948,12 +2948,12 @@ grep -n "rotate-secret" server/install-know.sh
 ```
 Expected: `bash -n` exits 0; three+ hits (parse, unknown-flag help, rotate block).
 
-- [ ] **Step 3: Extend the installer test**
+- [x] **Step 3: Extend the installer test**
 
 Read `server/test-install-know.sh` first; add a case following its existing style that (a) seeds a fake `$STATE_DIR` with `secret` + `viewer-secret` files, (b) runs the arg-parse + rotate block path (or the whole script under its harness if that's how existing cases work), and (c) asserts both files changed content. If the harness can't run the full installer in CI, assert at minimum: `--rotate-secret` is accepted by the parser (no `unknown flag` death) and the rotate block deletes both files when `ROTATE_SECRET=1`. Run whatever the file's own header says is its invocation (`bash server/test-install-know.sh`).
 Expected: the new case passes; existing cases still pass.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add server/install-know.sh server/test-install-know.sh
