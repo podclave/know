@@ -1096,7 +1096,7 @@ A leaked capability URL is currently an unbounded agent-spend faucet. Cap agent-
 - Consumes: `config.STATE_DIR`.
 - Produces: `recall._check_spend_cap() -> None` (raises RuntimeError when exhausted), `recall._note_agent_recall() -> None`. State file `STATE_DIR/recall-spend.json` = `{"date": "YYYY-MM-DD", "count": N}`. Env knob `KNOW_RECALL_DAILY_CAP` (default 200; `0` disables).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_recall.py`:
 
@@ -1111,12 +1111,12 @@ def test_agent_recall_daily_cap(repo, monkeypatch, tmp_path):
         asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))   # 2nd: capped
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall.py::test_agent_recall_daily_cap -q`
 Expected: FAIL — second call succeeds (no cap yet).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/recall.py` add (plus `import os` and `from datetime import datetime, timezone`):
 
@@ -1162,7 +1162,7 @@ def _check_spend_cap() -> None:
 
 In the agent branch of `recall()` (from Task 9), call `_check_spend_cap()` as its first line and `_note_agent_recall()` immediately after a non-error `collect` returns.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_recall.py -q`
 Expected: ALL PASS. Note: existing tests already monkeypatch nothing about the cap — they run under the default 200 with a tmp `STATE_DIR`? They don't set STATE_DIR; the module-level default writes to the real `~/.know`. To keep tests hermetic, add an autouse fixture at the top of `test_recall.py`:
@@ -1175,7 +1175,7 @@ def _isolated_state(monkeypatch, tmp_path):
 
 (then remove the now-redundant per-test `STATE_DIR` monkeypatches from Task 9's tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/recall.py server/gateway/test_recall.py

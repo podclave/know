@@ -7,8 +7,10 @@ observables (curated-K vs raw-M counts, empty-brain honesty, auth-invalid loud m
 are computed deterministically here — never left to the cheap model.
 """
 import json
+import os
 import re
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import config
@@ -47,6 +49,45 @@ older than a year as possibly stale.
 QUERY: {query}"""
 
 
+def _today() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def _spend_path():
+    return config.STATE_DIR / "recall-spend.json"
+
+
+def _agent_recalls_today() -> int:
+    try:
+        d = json.loads(_spend_path().read_text())
+    except (OSError, ValueError):
+        return 0
+    return int(d.get("count", 0)) if d.get("date") == _today() else 0
+
+
+def _note_agent_recall() -> None:
+    try:
+        config.STATE_DIR.mkdir(parents=True, exist_ok=True)
+        _spend_path().write_text(json.dumps(
+            {"date": _today(), "count": _agent_recalls_today() + 1}))
+    except OSError:
+        pass
+
+
+def _check_spend_cap() -> None:
+    """Bound the blast radius of a leaked URL: agent-backed recalls cost real money;
+    the deterministic fast path stays unlimited. KNOW_RECALL_DAILY_CAP=0 disables."""
+    try:
+        cap = int(os.environ.get("KNOW_RECALL_DAILY_CAP", "") or 200)
+    except ValueError:
+        cap = 200
+    if cap > 0 and _agent_recalls_today() >= cap:
+        raise RuntimeError(
+            f"recall agent budget exhausted — {cap} agent-backed lookups today "
+            f"(KNOW_RECALL_DAILY_CAP). Deterministic recall still works: query with "
+            f"the fact's own words (titles/tags). Cap resets at midnight UTC.")
+
+
 def _log_recall(query: str, path: str, strength: str, chars: int, cost=None) -> None:
     """Append-only recall telemetry (STATE_DIR/recall-log.jsonl) — the raw material
     for eval_recall.py and for judging the fast path's hit rate. Best-effort."""
@@ -78,6 +119,7 @@ async def recall(query: str, repo: Path | None = None, model: str | None = None,
         text = rendered
         path, cost = "fast", None
     else:
+        _check_spend_cap()
         model = model or model_id()
         hint = ""
         if strength == "weak" and rendered:
@@ -96,6 +138,7 @@ async def recall(query: str, repo: Path | None = None, model: str | None = None,
                                    "missing/expired/over-quota; recall is down until "
                                    "`claude` works on the box again")
             raise RuntimeError(f"recall agent failed: {res.error[:300]}")
+        _note_agent_recall()
         text = res.text or "(No relevant facts found in the knowledge base.)"
         path, cost = "agent", res.cost_usd
     # §5.5 count signal: a curated hit can still be incomplete if raw >> curated.

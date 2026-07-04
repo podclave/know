@@ -16,6 +16,11 @@ def repo(tmp_path):
     return r
 
 
+@pytest.fixture(autouse=True)
+def _isolated_state(monkeypatch, tmp_path):
+    monkeypatch.setattr(recall_mod.config, "STATE_DIR", tmp_path / "know-state")
+
+
 def _patch_collect(monkeypatch, result: AgentResult):
     async def fake_collect(*_a, **_kw):
         return result
@@ -77,8 +82,7 @@ def _fact(repo, name, title, body):
         f"timestamp: '2026-06-01T00:00:00Z'\n---\n{body}\n")
 
 
-def test_strong_fast_path_skips_the_agent(repo, monkeypatch, tmp_path):
-    monkeypatch.setattr(recall_mod.config, "STATE_DIR", tmp_path / "state")
+def test_strong_fast_path_skips_the_agent(repo, monkeypatch):
     _fact(repo, "database.md", "Primary database is PostgreSQL 16",
           "The team standardized on PostgreSQL 16.")
     async def explode(*_a, **_kw):
@@ -88,8 +92,7 @@ def test_strong_fast_path_skips_the_agent(repo, monkeypatch, tmp_path):
     assert "PostgreSQL 16" in out
 
 
-def test_weak_hits_ride_along_as_agent_hints(repo, monkeypatch, tmp_path):
-    monkeypatch.setattr(recall_mod.config, "STATE_DIR", tmp_path / "state")
+def test_weak_hits_ride_along_as_agent_hints(repo, monkeypatch):
     _fact(repo, "deploy.md", "Deploy pipeline", "Rollbacks use the bluegreen switcher.")
     seen = {}
     async def fake_collect(prompt, **kw):
@@ -101,14 +104,22 @@ def test_weak_hits_ride_along_as_agent_hints(repo, monkeypatch, tmp_path):
     assert "pre-scan candidates" in seen["prompt"]
 
 
-def test_recall_writes_telemetry(repo, monkeypatch, tmp_path):
-    state = tmp_path / "state"
-    monkeypatch.setattr(recall_mod.config, "STATE_DIR", state)
+def test_recall_writes_telemetry(repo, monkeypatch):
     _fact(repo, "database.md", "Primary database is PostgreSQL 16", "PostgreSQL 16.")
     async def explode(*_a, **_kw):
         raise AssertionError("no agent")
     monkeypatch.setattr(recall_mod, "collect", explode)
     asyncio.run(recall_mod.recall("primary database postgresql", repo=repo))
+    state = recall_mod.config.STATE_DIR
     log = (state / "recall-log.jsonl").read_text().strip().splitlines()
     row = json.loads(log[-1])
     assert row["path"] == "fast" and row["strength"] == "strong"
+
+
+def test_agent_recall_daily_cap(repo, monkeypatch):
+    monkeypatch.setenv("KNOW_RECALL_DAILY_CAP", "1")
+    (repo / "curated" / "fact.md").write_text("---\ntype: Fact\ntitle: X\n---\nbody\n")
+    _patch_collect(monkeypatch, AgentResult(text="answer"))
+    asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))       # 1st: ok
+    with pytest.raises(RuntimeError, match="budget exhausted"):
+        asyncio.run(recall_mod.recall("zzz unmatched query", repo=repo))   # 2nd: capped
