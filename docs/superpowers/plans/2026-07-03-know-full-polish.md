@@ -928,6 +928,10 @@ git add server/gateway/recall_fast.py server/gateway/test_recall_fast.py
 git commit -m "feat(recall): deterministic fast-path recall over the curated bundle"
 ```
 
+- [x] **Step 6 (folded in from review): whole-word matching in `_doc_score`**
+
+Review found the brief's substring containment let query tokens match inside words ("api" in "rapid"), risking false "strong" hits returned verbatim. `_doc_score` now tokenizes fields with the same `[a-z0-9]+` regex and uses set membership; regression tests added.
+
 ---
 
 ### Task 9: Tiered recall dispatch + telemetry + citation rules

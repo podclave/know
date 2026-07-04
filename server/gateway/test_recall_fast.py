@@ -49,3 +49,17 @@ def test_old_fact_flagged_stale(tmp_path):
           "PostgreSQL 16.", ts="2020-01-01T00:00:00Z")
     text, _ = fast_recall(tmp_path, "primary database postgresql")
     assert "may be stale" in text
+
+
+def test_substring_of_word_does_not_match(tmp_path):
+    _fact(tmp_path, "deploy.md", "Rapid deployment pipeline setup",
+          "We deploy with rapid iteration cycles.")
+    text, strength = fast_recall(tmp_path, "api")
+    assert strength == "none" and text is None
+
+
+def test_whole_word_still_matches(tmp_path):
+    _fact(tmp_path, "gateway.md", "API gateway routing",
+          "Kong handles the api gateway.")
+    text, strength = fast_recall(tmp_path, "api gateway")
+    assert strength == "strong"

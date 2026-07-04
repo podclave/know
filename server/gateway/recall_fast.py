@@ -22,13 +22,18 @@ def _tokens(query: str) -> list:
             if len(t) > 2 and t not in _STOP]
 
 
+def _words(s: str) -> set:
+    return set(re.findall(r"[a-z0-9]+", s.lower()))
+
+
 def _doc_score(tokens: list, meta: dict, body: str) -> tuple[int, float]:
     """(weighted score, coverage). Per token: title hit=3, tag/description hit=2,
-    body hit=1. Coverage = fraction of query tokens present anywhere in the doc."""
-    title = str(meta.get("title", "")).lower()
-    desc = str(meta.get("description", "")).lower()
-    tags = " ".join(str(t) for t in (meta.get("tags") or [])).lower()
-    b = body.lower()
+    body hit=1 — whole-word membership, not substring, so 'api' never matches
+    'rapid'. Coverage = fraction of query tokens present anywhere in the doc."""
+    title = _words(str(meta.get("title", "")))
+    desc = _words(str(meta.get("description", "")))
+    tags = _words(" ".join(str(t) for t in (meta.get("tags") or [])))
+    b = _words(body)
     score = covered = 0
     for t in tokens:
         w = 3 if t in title else 2 if (t in tags or t in desc) else 1 if t in b else 0
