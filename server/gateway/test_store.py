@@ -112,3 +112,26 @@ def test_render_emits_okf_field_order():
     text = render_md({"id": "z", "type": "Fact", "title": "T", "timestamp": "t"}, "b")
     keys = [ln.split(":")[0] for ln in text.splitlines() if ":" in ln and not ln.startswith("-")]
     assert keys.index("type") < keys.index("title") < keys.index("timestamp") < keys.index("id")
+
+
+def test_save_warns_on_probable_duplicate(tmp_path):
+    s = GitStore(tmp_path / "kb")
+    s.save("Primary database is PostgreSQL 16", "PostgreSQL 16 everywhere.")
+    r = s.save("The primary database is PostgreSQL sixteen", "Postgres for all services.")
+    assert any("PostgreSQL 16" in d for d in r["possible_duplicates"])
+
+
+def test_save_no_warning_when_distinct(tmp_path):
+    s = GitStore(tmp_path / "kb")
+    s.save("Primary database is PostgreSQL 16", "PostgreSQL 16.")
+    r = s.save("Deploy pipeline uses bluegreen", "Rollbacks via switcher.")
+    assert r["possible_duplicates"] == []
+
+
+def test_list_reports_age_and_staleness(tmp_path):
+    s = GitStore(tmp_path / "kb")
+    s.ensure_layout()
+    (s.repo / "curated" / "old.md").write_text(
+        "---\ntype: Fact\ntitle: Old\nid: aa11\ntimestamp: '2020-01-01T00:00:00Z'\n---\nx\n")
+    entry = [f for f in s.list()["facts"] if f["title"] == "Old"][0]
+    assert entry["stale"] is True and entry["age_days"] > 365

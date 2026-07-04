@@ -16,13 +16,14 @@ loop via asyncio.to_thread.
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from config import CAPTURE_IDENTITY, MIRROR_REMOTE
-from scrub import scrub
+from scrub import scrub, scrubbed
 
 RAW = "raw"
 CURATED = "curated"
@@ -73,7 +74,7 @@ def _now_iso() -> str:
 # OKF-recommended fields first (type required; resource omitted — know facts are
 # rarely resource-bound), then know extension keys (OKF allows + preserves these).
 _FM_ORDER = ("type", "title", "description", "resource", "tags", "timestamp",
-             "author", "surface", "source", "id")
+             "author", "authors", "surface", "source", "sources", "rejected_claims", "id")
 
 
 def render_md(meta: dict, body: str) -> str:
@@ -141,14 +142,43 @@ class GitStore:
                     return f, meta
         return None, None
 
+    def _similar_titles(self, title: str, limit: int = 3) -> list:
+        """Jaccard over title tokens vs existing curated+raw titles — a cheap
+        save-time duplicate heads-up. The secretary still dedupes for real; this
+        just lets the saver course-correct in the moment."""
+        toks = {t for t in re.findall(r"[a-z0-9]+", title.lower()) if len(t) > 3}
+        if not toks:
+            return []
+        out = []
+        for sub in (CURATED, RAW):
+            d = self.repo / sub
+            if not d.is_dir():
+                continue
+            for f in sorted(d.glob("*.md")):
+                if f.name == "index.md":
+                    continue
+                meta, _ = parse_md(f.read_text())
+                t2 = str(meta.get("title", ""))
+                toks2 = {t for t in re.findall(r"[a-z0-9]+", t2.lower()) if len(t) > 3}
+                if not toks2:
+                    continue
+                j = len(toks & toks2) / len(toks | toks2)
+                if j >= 0.5:
+                    out.append(t2)
+        return out[:limit]
+
     # --- write tools ---------------------------------------------------------
     def save(self, title, body, type=None, tags=None, source=None,
              attribution="unknown", surface="mcp") -> dict:
         self.ensure_layout()
-        title = scrub(title.strip())
-        body = scrub(body.strip())
+        title, n_t = scrubbed(title.strip())
+        body, n_b = scrubbed(body.strip())
+        if n_t + n_b:
+            print(f'[know] scrubbed {n_t + n_b} secret-shaped token(s) from "{title}"',
+                  file=sys.stderr)
         if not body:
             raise ValueError("empty fact body")
+        dupes = self._similar_titles(title)
         fid = os.urandom(4).hex()
         # `type` is OKF's one required field; default to Fact for cheap always-accept
         # capture (the secretary refines it during curation).
@@ -163,9 +193,11 @@ class GitStore:
         msg = f"capture: {title} [{attribution}/{surface}]"
         commit(self.repo, msg, CAPTURE_IDENTITY)
         push_mirror(self.repo)
-        return {"status": "saved", "id": fid, "title": title, "path": rel}
+        return {"status": "saved", "id": fid, "title": title, "path": rel,
+                "possible_duplicates": dupes}
 
     def list(self, filt: str | None = None) -> dict:
+        from kb_stats import fact_age_days, stale_days
         self.ensure_layout()
         out = []
         for sub in (CURATED, RAW):
@@ -182,9 +214,11 @@ class GitStore:
                     hay = (title + " " + " ".join(map(str, tags))).lower()
                     if filt.lower() not in hay:
                         continue
+                age = fact_age_days(meta) if sub == CURATED else None
                 out.append({"id": meta.get("id", ""), "title": title,
                             "status": sub, "type": meta.get("type", "Fact"),
-                            "tags": tags})
+                            "tags": tags, "age_days": age,
+                            "stale": bool(age is not None and age > stale_days())})
         return {"count": len(out), "facts": out}
 
     def supersede(self, fact_id, by=None, attribution="unknown") -> dict:

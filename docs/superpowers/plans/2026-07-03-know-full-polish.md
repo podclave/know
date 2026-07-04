@@ -1986,7 +1986,7 @@ git commit -m "feat(viewer): status strip — open disputes, recent changes, sta
   - `GitStore.list(...)` entries gain `"age_days": int | None` and `"stale": bool` (curated only; raw entries get `None`/`False`).
   - scrub logging: a save whose text got redacted prints `[know] scrubbed N secret-shaped token(s) from "<title>"` to stderr (visible in the service journal).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_store.py` (reuse its existing tmp-repo fixture style):
 
@@ -2014,12 +2014,12 @@ def test_list_reports_age_and_staleness(tmp_path):
     assert entry["stale"] is True and entry["age_days"] > 365
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_store.py -q`
 Expected: FAIL — `possible_duplicates` / `age_days` missing.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/store.py`:
 
@@ -2084,12 +2084,12 @@ _FM_ORDER = ("type", "title", "description", "resource", "tags", "timestamp",
 
 (hoist the `from kb_stats import ...` to the top of the method, not the module).
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_store.py test_kb_stats.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/store.py server/gateway/test_store.py
