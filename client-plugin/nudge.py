@@ -53,8 +53,11 @@ def _is_user_prompt(obj):
 def _is_know_save(name: str) -> bool:
     """Only the know connector's save counts — 'save' bare, or an MCP-qualified
     name that both targets know and ends at the save tool (mcp__know__save,
-    mcp__plugin_know_know__save). A foreign *_save_file must not mute the nudge."""
-    return name == "save" or (name.endswith("__save") and "know" in name)
+    mcp__plugin_know_know__save). A foreign *_save_file or *__save whose
+    qualifier merely contains the letters 'know' (mcp__unknown_service__save,
+    mcp__knowledge_base__save) must not mute the nudge."""
+    return name == "save" or (
+        name.endswith("__save") and "know" in name.replace("__", "_").split("_"))
 
 
 def _has_save(obj):

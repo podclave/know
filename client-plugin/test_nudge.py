@@ -92,6 +92,16 @@ def test_bare_connector_save_suppresses():
     assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is False
 
 
+def test_unknown_service_save_does_not_suppress():
+    lines = [_user(f"turn {i}") for i in range(6)] + [_assistant_tool("mcp__unknown_service__save")]
+    assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is True
+
+
+def test_knowledge_base_save_does_not_suppress():
+    lines = [_user(f"turn {i}") for i in range(6)] + [_assistant_tool("mcp__knowledge_base__save")]
+    assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is True
+
+
 class _Stdin:
     def __init__(self, data): self._data = data
     def read(self): return self._data

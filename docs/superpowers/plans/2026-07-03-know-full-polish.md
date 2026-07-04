@@ -126,6 +126,10 @@ git add client-plugin/nudge.py client-plugin/test_nudge.py
 git commit -m "fix(nudge): only know's own save tool suppresses the commit nudge"
 ```
 
+- [x] **Step 6 (folded in from review): word-boundary match on "know"**
+
+Review found the brief's `"know" in name` substring check wrongly matched foreign tools like `mcp__unknown_service__save` / `mcp__knowledge_base__save`. `_is_know_save` now requires "know" as a whole underscore-delimited word; two regression tests added.
+
 ---
 
 ### Task 2: Scrub — high-entropy token backstop + stale docstring fix
