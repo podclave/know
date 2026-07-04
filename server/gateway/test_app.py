@@ -74,3 +74,13 @@ def test_curate_benign_statuses_do_not_alert(monkeypatch):
     assert calls == []
 
 
+
+def test_save_echo_includes_duplicate_warning(monkeypatch, tmp_path):
+    import app as app_mod
+    h = app_mod.Handlers(tmp_path / "kb")
+    monkeypatch.setattr(h.store, "save", lambda *a, **kw: {
+        "status": "saved", "id": "x1", "title": "T",
+        "possible_duplicates": ["Existing fact"]})
+    monkeypatch.setattr(app_mod, "note_write", lambda n=1: None, raising=False)
+    out = asyncio.run(h.save("T", "b", None, [], None, "alice"))
+    assert "Existing fact" in out and "duplicate" in out.lower()

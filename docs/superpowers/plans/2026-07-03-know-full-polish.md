@@ -2111,7 +2111,7 @@ Raw facts carry `author`/`source`/`id`; curated docs currently drop all three. T
 - Consumes: `_sig_tokens` (Task 3), `_concept_files`, `store.parse_md`/`render_md`.
 - Produces: `secretary.backfill_provenance(repo, raw_map: dict, incorporated: list, protected: set) -> int`; curated frontmatter keys `authors: [str]`, `sources: [str]`; `run_pass` result's `okf` dict gains `"provenance_backfilled": int`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_secretary.py`:
 
@@ -2166,12 +2166,12 @@ def test_save_echo_includes_duplicate_warning(monkeypatch, tmp_path):
 
 (`note_write` is module-level in app.py — if the monkeypatch target differs, patch where `Handlers.save` resolves it.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py test_app.py -q`
 Expected: FAIL — `backfill_provenance` missing; save echo lacks the warning.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/secretary.py`:
 
@@ -2252,12 +2252,12 @@ In `server/gateway/app.py`, `Handlers.save` return becomes:
         return f"Saved \"{r['title']}\" to the team brain (id {r['id']}).{extra}"
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py test_app.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/secretary.py server/gateway/app.py server/gateway/test_secretary.py server/gateway/test_app.py

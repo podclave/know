@@ -58,7 +58,11 @@ class Handlers:
     async def save(self, title, body, type, tags, source, attribution) -> str:
         r = await asyncio.to_thread(self.store.save, title, body, type, tags, source, attribution)
         note_write()  # tail-of-write curation trigger (§10 lifecycle)
-        return f"Saved \"{r['title']}\" to the team brain (id {r['id']})."
+        dupes = r.get("possible_duplicates") or []
+        extra = (f" Heads-up: this may duplicate {', '.join(repr(d) for d in dupes)} — "
+                 f"the secretary will merge if so; supersede the old fact if it's simply outdated."
+                 if dupes else "")
+        return f"Saved \"{r['title']}\" to the team brain (id {r['id']}).{extra}"
 
     async def list(self, filt) -> str:
         r = await asyncio.to_thread(self.store.list, filt)

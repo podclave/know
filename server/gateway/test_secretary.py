@@ -512,3 +512,37 @@ def test_sig_tokens_prefers_title_then_distinct_body_tokens():
                        "Standardized on postgresql sixteen for analytics workloads.")
     assert "postgresql" in toks and "database" in toks
     assert len(toks) <= 10
+
+
+from secretary import backfill_provenance
+from store import parse_md
+
+
+def test_backfill_provenance_stamps_author_and_source_id(tmp_path):
+    (tmp_path / "raw").mkdir(parents=True)
+    (tmp_path / "curated").mkdir(parents=True)
+    (tmp_path / "raw" / "db-ab12.md").write_text(render_md(
+        {"type": "Fact", "title": "Primary database is PostgreSQL 16",
+         "author": "dave", "id": "ab12"}, "PostgreSQL 16 for all services."))
+    (tmp_path / "curated" / "database.md").write_text(render_md(
+        {"type": "Decision", "title": "Primary database is PostgreSQL 16"},
+        "The team standardized on PostgreSQL 16 for all services."))
+    n = backfill_provenance(tmp_path, {"ab12": "raw/db-ab12.md"}, ["ab12"], set())
+    meta, _ = parse_md((tmp_path / "curated" / "database.md").read_text())
+    assert n == 1
+    assert meta["authors"] == ["dave"] and "ab12" in meta["sources"]
+
+
+def test_backfill_provenance_never_touches_protected(tmp_path):
+    (tmp_path / "raw").mkdir(parents=True)
+    (tmp_path / "curated").mkdir(parents=True)
+    (tmp_path / "raw" / "db-ab12.md").write_text(render_md(
+        {"type": "Fact", "title": "Primary database is PostgreSQL 16",
+         "author": "dave", "id": "ab12"}, "PostgreSQL 16."))
+    target = tmp_path / "curated" / "database.md"
+    before = render_md({"type": "Decision", "title": "Primary database is PostgreSQL 16"},
+                       "Human-edited text.")
+    target.write_text(before)
+    n = backfill_provenance(tmp_path, {"ab12": "raw/db-ab12.md"}, ["ab12"],
+                            {"curated/database.md"})
+    assert n == 0 and target.read_text() == before

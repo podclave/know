@@ -111,9 +111,12 @@ title: <human title>
 description: <one-line summary, for previews/search>
 tags: [<keyword>, <keyword>]
 timestamp: '<ISO 8601, e.g. 2026-06-17T04:00:00Z>'
+authors: [<the author of every raw fact folded in — carry them, people rely on knowing WHO said a fact>]
+sources: [<the id of every raw fact folded in, plus any source doc the raw fact names>]
 ---
 <the fact, clear and self-contained>
 Keep curated/ FLAT (no subdirectories). Filenames are lowercase-hyphen slugs.
+When you UPDATE an existing concept, MERGE its authors/sources lists with the new raw fact's — never drop provenance.
 
 CROSS-LINKING (form the knowledge graph — this is what makes the bundle an OKF graph):
 - When a concept's prose naturally references ANOTHER curated concept by name, link to \
@@ -512,6 +515,46 @@ def backfill_types(repo: Path) -> int:
     return fixed
 
 
+def backfill_provenance(repo: Path, raw_map: dict, incorporated: list, protected: set) -> int:
+    """Guarantee provenance survives promotion regardless of the model: for each
+    incorporated raw fact, stamp its author + id (+ named source) onto the curated
+    doc that best matches its distinctive tokens. Skips human-protected files —
+    Python must honor the same boundary it enforces on the agent."""
+    from store import parse_md, render_md
+    fixed = 0
+    for fid in incorporated:
+        rel = raw_map.get(fid)
+        if not rel or not (repo / rel).exists():
+            continue
+        rmeta, rbody = parse_md((repo / rel).read_text())
+        toks = _sig_tokens(rmeta, rbody)
+        if not toks:
+            continue
+        best, best_hits = None, 0
+        for f in _concept_files(repo):
+            if str(f.relative_to(repo)) in protected:
+                continue
+            hits = sum(1 for t in toks if t in f.read_text().lower())
+            if hits > best_hits:
+                best, best_hits = f, hits
+        if best is None:
+            continue
+        cmeta, cbody = parse_md(best.read_text())
+        changed = False
+        authors = [str(a) for a in (cmeta.get("authors") or [])]
+        a = str(rmeta.get("author") or "").strip()
+        if a and a not in authors:
+            authors.append(a); cmeta["authors"] = authors; changed = True
+        sources = [str(s) for s in (cmeta.get("sources") or [])]
+        for s in (fid, str(rmeta.get("source") or "").strip()):
+            if s and s not in sources:
+                sources.append(s); cmeta["sources"] = sources; changed = True
+        if changed:
+            best.write_text(render_md(cmeta, cbody))
+            fixed += 1
+    return fixed
+
+
 def generate_index(repo: Path) -> None:
     """Regenerate curated/index.md deterministically (an OKF bundle-root index, grouped
     by type). Python owns this, not the model — it's a pure function of the bundle, so
@@ -646,6 +689,11 @@ def _run_pass_locked(repo, model, timeout, agent) -> dict:
               if i in raw_map and i not in incorporated and _represented(repo, raw_map[i], contra_text)]
     to_move = incorporated + queued
 
+    # Deterministic guarantee: stamp authors/sources onto the curated docs the
+    # incorporated raw facts landed in, regardless of whether the model carried
+    # them — BEFORE the raw files are superseded, while they still exist to read.
+    prov_fixed = backfill_provenance(repo, raw_map, incorporated, protected)
+
     # NOTE: there is intentionally NO blast-radius cap. A pass is already bounded by the
     # agent's per-pass turn/budget/timeout limits, and every pass is one revertable
     # `secretary:`-tagged commit (never rm; human edits protected). A hard cap that BAILS
@@ -679,7 +727,8 @@ def _run_pass_locked(repo, model, timeout, agent) -> dict:
 
     # 6. commit as the secretary (one revertable, tagged commit) + observables note
     okf = {"concepts": _concept_count(repo), "links": links_total,
-           "broken_links": len(links_broken), "type_backfilled": type_fixed}
+           "broken_links": len(links_broken), "type_backfilled": type_fixed,
+           "provenance_backfilled": prov_fixed}
     contra = {"resolved": contra_resolved, "open": len(open_contradictions(repo))}
     note = _observables(repo, base, len(incorporated), len(moved), manifest, raw_before, okf, contra)
     summary = (manifest.get("summary") or "curation pass").strip()
