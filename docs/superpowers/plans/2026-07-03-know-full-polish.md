@@ -349,7 +349,7 @@ git commit -m "fix(secretary): representation guard uses distinctive tokens, def
 
 ### Task 4: Curation text fixes — merge-only-duplicates + fold disputes into existing records
 
-Two contradictory/fragile instructions to the cheap model, fixed at the source. (Task 23 later restructures the whole prompt; it must preserve these semantics.)
+Two contradictory/fragile instructions to the cheap model, fixed at the source. (Task 22 later restructures the whole prompt; it must preserve these semantics.)
 
 **Files:**
 - Modify: `server/gateway/secretary.py` (`CURATION_PROMPT` task list, lines 83-89)
@@ -747,7 +747,7 @@ The core of the read-path win: score the query against curated frontmatter + bod
 
 **Interfaces:**
 - Consumes: `store.parse_md`, `kb_stats.fact_age_days`, `kb_stats.stale_days`.
-- Produces: `fast_recall(repo: Path, query: str) -> tuple[str | None, str]` — (rendered markdown or None, strength ∈ `"strong" | "weak" | "none"`). Task 9 dispatches on it; Task 27's eval harness scores it.
+- Produces: `fast_recall(repo: Path, query: str) -> tuple[str | None, str]` — (rendered markdown or None, strength ∈ `"strong" | "weak" | "none"`). Task 9 dispatches on it; Task 26's eval harness scores it.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1511,7 +1511,7 @@ git commit -m "feat(whatsnew): git-history activity feed as an MCP tool"
 
 **Interfaces:**
 - Consumes: `activity.whatsnew`, `kb_stats.kb_snapshot`, `wake.mirror_lag`, `wake._alert`.
-- Produces: `wake.digest(repo) -> str`; CLI `python wake.py --digest` (prints the digest and posts it via the webhook). Scheduling guidance lands in `docs/OPERATING.md` (Task 28): weekly Podclave Schedule / cron line.
+- Produces: `wake.digest(repo) -> str`; CLI `python wake.py --digest` (prints the digest and posts it via the webhook). Scheduling guidance lands in `docs/OPERATING.md` (Task 27): weekly Podclave Schedule / cron line.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1774,7 +1774,7 @@ Replace `client-plugin/hooks/hooks.json` with:
 Run: `cd client-plugin && python3 -m pytest test_session_start.py test_nudge.py -q`
 Expected: ALL PASS.
 
-Then probe the interpolation question (this decides a fold-in): in a scratch folder with the plugin installed (`claude plugin install know@know --scope local --config mcp_url=https://example.invalid/mcp/x/y/`), run `claude --debug hooks -p "hi"` (or start `claude` and check `/hooks` output) and observe whether the SessionStart command shows the URL expanded. **If it does not expand:** apply the fold-in rule — add a step here changing `/know:setup` (Task 15) and `README.md` (Task 28) to state that ambient context needs either the managed overlay env or `KNOW_MCP_URL` exported in the shell, and remove the `KNOW_MCP_URL='${user_config.mcp_url}'` prefix from hooks.json (leaving pure env fallback). Either way, record the observed behavior in the commit message.
+Then probe the interpolation question (this decides a fold-in): in a scratch folder with the plugin installed (`claude plugin install know@know --scope local --config mcp_url=https://example.invalid/mcp/x/y/`), run `claude --debug hooks -p "hi"` (or start `claude` and check `/hooks` output) and observe whether the SessionStart command shows the URL expanded. **If it does not expand:** apply the fold-in rule — add a step here changing `/know:setup` (Task 15) and `README.md` (Task 27) to state that ambient context needs either the managed overlay env or `KNOW_MCP_URL` exported in the shell, and remove the `KNOW_MCP_URL='${user_config.mcp_url}'` prefix from hooks.json (leaving pure env fallback). Either way, record the observed behavior in the commit message.
 
 - [ ] **Step 5: Commit**
 
