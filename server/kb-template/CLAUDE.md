@@ -78,6 +78,42 @@ graph. Follow these rules (they keep the graph honest and the noise low):
 - **One link per concept mention per section** — do not over-link. No links in headings,
   code blocks, or frontmatter; never link a document to itself.
 
+## Curation policy (the secretary follows this — edit it to tune)
+
+These are judgment rules, not safety rules; the box's secretary reads them every pass,
+so editing this section changes how your brain is curated from the next pass on.
+
+- **Merging:** merge only true duplicates/paraphrases of the same fact; prefer the more
+  specific wording. Distinct facts stay in separate files and get cross-links. When
+  merging, union the `authors`/`sources`/`tags` lists.
+- **Writing style:** facts are 1–4 sentences, self-contained, present tense, named
+  systems over pronouns. Runbook steps are kept verbatim, never summarized.
+- **Type taxonomy:** Fact, Decision, Convention, Gotcha, Runbook, Architecture,
+  Reference. (Add your own types here — the index groups by whatever you use;
+  unknown types render in the viewer with a neutral color.)
+- **Linking:** link when prose naturally names another concept; don't force links.
+- **Tags:** 2–5 lowercase topic tags; reuse existing tags before inventing new ones.
+
+## Tuning the secretary
+
+Dials teams commonly adjust — edit the policy above, or set these on the service env
+(re-run the installer to persist them):
+
+| Dial | How |
+| --- | --- |
+| Merge aggressiveness | Rewrite the **Merging** bullet (e.g. "when unsure, keep facts separate"). |
+| Per-tag rules | Add a bullet, e.g. "facts tagged `compliance` must carry a `source`". |
+| Staleness threshold | `KNOW_STALE_DAYS` (default 365) — drives stale flags in recall/list/review. |
+| Curation model | `KNOW_SECRETARY_MODEL` (falls back to `KNOW_MODEL`). |
+| Recall model | `KNOW_RECALL_MODEL` (falls back to `KNOW_MODEL`). |
+| Recall spend cap | `KNOW_RECALL_DAILY_CAP` (default 200 agent-backed lookups/day). |
+| Nudge cadence | `KNOW_NUDGE`, `KNOW_NUDGE_MIN_TURNS`, `KNOW_NUDGE_GAP_TURNS` (client-side). |
+
+**What you cannot tune away** (enforced by code, not this file): the secretary can never
+delete (moves to `_superseded/` only), never overwrite a human-edited fact, never write
+outside `curated/` + `contradictions/`, never pick a contradiction winner, and every
+pass is one revertable `secretary:` commit.
+
 ## Working in the repo directly (power user)
 
 Clone the repo and curate it in a Claude Code session instead of going through `save` —

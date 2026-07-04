@@ -2661,7 +2661,7 @@ Make "edit CLAUDE.md to tune curation" actually true: judgment policy moves to t
 - Consumes: everything the prompt already references (marker, protected list, manifest schema — all unchanged).
 - Produces: the final CURATION_PROMPT text below; two new CLAUDE.md sections (`## Curation policy`, `## Tuning the secretary`).
 
-- [ ] **Step 1: Replace `CURATION_PROMPT` wholesale**
+- [x] **Step 1: Replace `CURATION_PROMPT` wholesale**
 
 ```python
 CURATION_PROMPT = """Your ONLY job is to {marker} by reorganizing its markdown files \
@@ -2742,7 +2742,7 @@ When done, report what you did as the structured-output manifest, with these fie
 Python moves incorporated + queued raw files to _superseded/ (never deletes)."""
 ```
 
-- [ ] **Step 2: Add the policy + tuning sections to `server/kb-template/CLAUDE.md`**
+- [x] **Step 2: Add the policy + tuning sections to `server/kb-template/CLAUDE.md`**
 
 Insert after the "Cross-linking" section:
 
@@ -2784,7 +2784,7 @@ outside `curated/` + `contradictions/`, never pick a contradiction winner, and e
 pass is one revertable `secretary:` commit.
 ```
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run:
 ```bash
@@ -2794,7 +2794,7 @@ cd server/gateway && .venv/bin/python -m pytest -q
 ```
 Expected: greps hit; FULL SUITE PASSES (the prompt is data; the manifest schema and `{marker}`/`{protected}` placeholders are unchanged).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add server/gateway/secretary.py server/kb-template/CLAUDE.md
