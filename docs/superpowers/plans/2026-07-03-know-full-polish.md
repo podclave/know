@@ -2276,7 +2276,7 @@ Today `resolve(keep)` archives the record but leaves no trace on the fact; the s
 
 **Interfaces:**
 - Consumes: `store.parse_md`/`render_md`, `_now_iso`.
-- Produces: curated frontmatter key `rejected_claims: [str]`, entries shaped `"<claim> (rejected YYYY-MM-DD by <actor>)"`; `secretary._conflicting_claim(body: str) -> str | None`.
+- Produces: curated frontmatter key `rejected_claims: [str]`, entries shaped `"<claim> (rejected YYYY-MM-DD by <actor>)"`; `secretary._conflicting_claims(body: str) -> list[str]` (pluralized by the Step 6 fold-in — all lines captured, not just the first).
 
 - [x] **Step 1: Write the failing test**
 
