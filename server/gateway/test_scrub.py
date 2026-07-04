@@ -73,3 +73,26 @@ def test_private_key_block_redacted():
     out = gateway_scrub.scrub(pem)
     assert "[REDACTED-PRIVATE-KEY]" in out
     assert "MIIE" not in out
+
+
+from scrub import scrub, scrubbed
+
+
+def test_high_entropy_base64ish_token_redacted():
+    # random mixed-class token, no known prefix — the pattern list alone misses it
+    tok = "q7Rf2LxP9zVm4KsW8nJd3TbY6hQe1AoU"
+    out = scrub(f"the deploy key is {tok} ok")
+    assert tok not in out
+    assert "[REDACTED-HIGH-ENTROPY]" in out
+
+
+def test_prose_and_identifiers_survive_entropy_check():
+    s = ("The deployment pipeline configuration uses KubernetesDeploymentManager "
+         "and ApplicationLoadBalancerController for traffic management.")
+    assert scrub(s) == s
+
+
+def test_scrubbed_returns_replacement_count():
+    clean, n = scrubbed("token=abc123SECRETxyz and sk-ant-abcdefghijklm")
+    assert n >= 1
+    assert "sk-ant-" not in clean
