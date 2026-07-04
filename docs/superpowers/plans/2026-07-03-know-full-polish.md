@@ -2573,6 +2573,8 @@ Pre-flight review found the brief's `confirm()` mutated `curated/` with no lock,
 - Modify: `server/install-know.sh` (pass the env overrides through to the service)
 - Test: `server/gateway/test_boot_check.py`
 
+> **Read-first adaptation (recorded during execution):** `boot_check.py` has NO model-resolution check to loop — commit `1c35287` (pre-plan) deliberately dropped the API-key REST auth/model gate, its docstring documents the install-time save+recall smoke test as the real auth+model check, and `test_no_rest_auth_surface_remains` forbids reintroducing one. Per this task's own "keep its existing check mechanics" guard and the plan's §Known-execution-risks pre-declaration, boot_check.py is intentionally left unmodified; the pin plumbing (config/recall/secretary/install script) and the `pinned_model_ids` tests land in full.
+
 **Interfaces:**
 - Consumes: `config.model_id`.
 - Produces: `config.recall_model_id() -> str`, `config.secretary_model_id() -> str` (env `KNOW_RECALL_MODEL` / `KNOW_SECRETARY_MODEL`, falling back to `model_id()`); `config.pinned_model_ids() -> set[str]`.
