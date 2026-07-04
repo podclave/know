@@ -123,7 +123,7 @@ brain auto-enables **per-project** for everyone on clone + trust:
 ```json
 { "extraKnownMarketplaces": { "know": { "source": { "source": "github", "repo": "podclave/know" } } },
   "enabledPlugins": { "know@know": true },
-  "permissions": { "allow": ["mcp__plugin_know_know__recall","mcp__plugin_know_know__list","mcp__plugin_know_know__contradictions","mcp__plugin_know_know__viewer"] } }
+  "permissions": { "allow": ["mcp__plugin_know_know__recall","mcp__plugin_know_know__list","mcp__plugin_know_know__contradictions","mcp__plugin_know_know__viewer","mcp__plugin_know_know__summary","mcp__plugin_know_know__whatsnew"] } }
 ```
 
 Reads auto-approve; `save`/`supersede`/`resolve` still prompt. Each teammate sets their own

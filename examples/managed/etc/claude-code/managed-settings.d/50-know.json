@@ -7,7 +7,9 @@
       "mcp__know__viewer",
       "mcp__know__save",
       "mcp__know__supersede",
-      "mcp__know__resolve"
+      "mcp__know__resolve",
+      "mcp__know__summary",
+      "mcp__know__whatsnew"
     ]
   },
   "hooks": {

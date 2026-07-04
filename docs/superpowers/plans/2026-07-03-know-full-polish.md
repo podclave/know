@@ -2980,7 +2980,7 @@ New tools need allowlisting where reads auto-approve; the plugin version and des
 - Consumes: tool names from Tasks 11/12/20 (`summary`, `whatsnew`, `confirm`).
 - Produces: consistent metadata. Read-tools allowlist gains `summary` + `whatsnew` (NOT `confirm` — it writes; it prompts like `save`).
 
-- [ ] **Step 1: plugin.json**
+- [x] **Step 1: plugin.json**
 
 Bump `"version"` to `"0.5.0"`; replace `"description"` with:
 
@@ -2988,7 +2988,7 @@ Bump `"version"` to `"0.5.0"`; replace `"description"` with:
 Your team's shared brain in Claude Code — ambient session context, recall, save-with-approval, what's-new, stale-fact review, and contradiction resolution. Bundles the MCP connector + /know:* commands + a SessionStart brain summary + an opt-out nudge to commit learnings you approve. Configure with your personal connector URL (the URL is the credential).
 ```
 
-- [ ] **Step 2: managed overlay**
+- [x] **Step 2: managed overlay**
 
 Read `examples/managed/etc/claude-code/managed-settings.d/50-know.json`; in its `permissions.allow` array add (matching the naming pattern already present for recall/save/viewer — adjust the prefix to whatever that file actually uses):
 
@@ -2999,11 +2999,11 @@ Read `examples/managed/etc/claude-code/managed-settings.d/50-know.json`; in its 
 
 Read `examples/managed/output.sh`; if it inlines the 50-know.json content, mirror the same two entries there. In `examples/managed/README.md`, add one line noting sessions now open with an ambient brain summary (driven by `KNOW_HOST`/`KNOW_SECRET`/`KNOW_USER`, which the overlay already sets), and that the hook is silent when the env is absent.
 
-- [ ] **Step 3: README project-scope snippet**
+- [x] **Step 3: README project-scope snippet**
 
 In `README.md` (~line 126), extend the committed-permissions example's allow array with `"mcp__plugin_know_know__summary"` and `"mcp__plugin_know_know__whatsnew"` (full docs pass comes in Task 27; this keeps the snippet truthful the moment tools exist).
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run:
 ```bash
@@ -3013,7 +3013,7 @@ bash server/test-managed-overlay.sh
 ```
 Expected: JSON parses; the overlay test passes (read it first if it fails — it may assert file contents; update its expectations to match, that's the test tracking the change).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client-plugin/.claude-plugin/plugin.json examples/managed/ README.md

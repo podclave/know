@@ -45,9 +45,12 @@ owner `sprite`, mode `0644`.)
 - `etc/claude-code/managed-settings.d/50-know.json`
   A **drop-in** settings file: auto-allows the `know` tools (so recall/save/viewer never
   prompt — the curation gate is the in-conversation approval the model already requires)
-  and arms the commit-nudge `UserPromptSubmit` hook. Drop-in files merge in lexical order,
-  and `permissions.allow` **concatenates** with anything else managed, so this coexists
-  with other managed settings rather than replacing them.
+  and arms the commit-nudge `UserPromptSubmit` hook. Sessions also open with an ambient
+  brain summary (driven by `KNOW_HOST`, `KNOW_SECRET`, `KNOW_USER` env vars, which the
+  overlay already sets) via the SessionStart hook — silent when the env is absent.
+  Drop-in files merge in lexical order, and `permissions.allow` **concatenates** with
+  anything else managed, so this coexists with other managed settings rather than
+  replacing them.
 
 ## Verify after deploy
 
