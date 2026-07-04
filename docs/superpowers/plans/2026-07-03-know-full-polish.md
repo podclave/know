@@ -2278,7 +2278,7 @@ Today `resolve(keep)` archives the record but leaves no trace on the fact; the s
 - Consumes: `store.parse_md`/`render_md`, `_now_iso`.
 - Produces: curated frontmatter key `rejected_claims: [str]`, entries shaped `"<claim> (rejected YYYY-MM-DD by <actor>)"`; `secretary._conflicting_claim(body: str) -> str | None`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_secretary.py` (use the file's existing helper for building a git KB with an open contradiction — if none exists, build one inline as below):
 
@@ -2320,12 +2320,12 @@ def test_replace_still_updates_fact(tmp_path):
     assert "MySQL 8" in (repo / "curated" / "database.md").read_text()
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py -q -k "rejected or replace_still"`
 Expected: keep-test FAILS (no `rejected_claims`); replace-test passes (regression guard).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/secretary.py`:
 
@@ -2366,12 +2366,12 @@ call, not yours. Re-file only if the new raw fact carries materially NEW evidenc
 say what is new in the record.
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/secretary.py server/gateway/test_secretary.py

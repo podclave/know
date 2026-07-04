@@ -381,8 +381,12 @@ def test_resolve_keep_archives_record_and_leaves_curated(repo):
     res = secretary.resolve_contradiction(repo.repo, "database.md", "keep",
                                           actor="pat", note="migration was cancelled")
     assert res["status"] == "resolved" and res["decision"] == "keep"
-    assert res["curated_updated"] is False
-    assert "PostgreSQL 16" in (repo.repo / "curated" / "database.md").read_text()
+    # 'keep' now stamps rejected_claims on the curated doc (Task 19) so curated_updated
+    # flips True, but the FACT TEXT itself is untouched -- only frontmatter gains a note.
+    assert res["curated_updated"] is True
+    cur_meta, cur_body = parse_md((repo.repo / "curated" / "database.md").read_text())
+    assert "PostgreSQL 16" in cur_body
+    assert cur_meta.get("rejected_claims")
     assert not (repo.repo / "contradictions" / "database.md").exists()  # out of open
     moved = repo.repo / "contradictions" / "resolved" / "database.md"
     assert moved.exists()
@@ -546,3 +550,40 @@ def test_backfill_provenance_never_touches_protected(tmp_path):
     n = backfill_provenance(tmp_path, {"ab12": "raw/db-ab12.md"}, ["ab12"],
                             {"curated/database.md"})
     assert n == 0 and target.read_text() == before
+
+
+from secretary import resolve_contradiction
+
+
+def _kb_with_dispute(tmp_path):
+    from store import GitStore, commit
+    from config import SECRETARY_IDENTITY
+    repo = tmp_path / "kb"
+    GitStore(repo).ensure_layout()
+    (repo / "curated" / "database.md").write_text(render_md(
+        {"type": "Decision", "title": "Primary database is PostgreSQL 16"},
+        "PostgreSQL 16 for all services."))
+    (repo / "contradictions" / "database.md").write_text(render_md(
+        {"type": "Contradiction", "status": "open", "target": "database.md",
+         "sources": ["dave"]},
+        "**Curated fact** (curated/database.md): PostgreSQL 16.\n"
+        "**Conflicting claim** (raw, from dave): Migrated to MySQL 8.\n"))
+    commit(repo, "setup", SECRETARY_IDENTITY)
+    return repo
+
+
+def test_keep_stamps_rejected_claim_on_curated_fact(tmp_path):
+    repo = _kb_with_dispute(tmp_path)
+    r = resolve_contradiction(repo, "database", "keep", actor="joe")
+    assert r["status"] == "resolved"
+    meta, _ = parse_md((repo / "curated" / "database.md").read_text())
+    rc = meta.get("rejected_claims") or []
+    assert rc and "MySQL 8" in rc[0] and "by joe" in rc[0]
+
+
+def test_replace_still_updates_fact(tmp_path):
+    repo = _kb_with_dispute(tmp_path)
+    r = resolve_contradiction(repo, "database", "replace",
+                              text="Primary database is MySQL 8.", actor="joe")
+    assert r["curated_updated"] is True
+    assert "MySQL 8" in (repo / "curated" / "database.md").read_text()

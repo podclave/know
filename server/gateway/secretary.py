@@ -91,6 +91,10 @@ curated fact stays as-is. FIRST check contradictions/ for an existing OPEN recor
 same target — if one exists, fold this claim INTO that record (append another \
 **Conflicting claim** line and add to its frontmatter sources) instead of creating a \
 second file.
+Also read the target's `rejected_claims` frontmatter and check contradictions/resolved/: \
+a claim a human ALREADY rejected must NOT be re-filed — supersede-in-place is the human's \
+call, not yours. Re-file only if the new raw fact carries materially NEW evidence, and \
+say what is new in the record.
 
 A contradiction record is contradictions/<slug>.md (slug = the disputed concept), e.g.:
 ---
@@ -315,6 +319,12 @@ def contradiction_records(repo: Path) -> list:
     return out
 
 
+def _conflicting_claim(body: str):
+    """Pull the '**Conflicting claim** ...: <text>' line out of a record body."""
+    m = re.search(r"\*\*Conflicting claim\*\*[^:]*:\s*(.+)", body)
+    return m.group(1).strip()[:200] if m else None
+
+
 def _find_contradiction(repo: Path, ident: str):
     """Locate an OPEN contradiction record by id — tolerant of 'database',
     'database.md', or its target concept. Returns the Path or None."""
@@ -385,6 +395,19 @@ def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | 
                 cur.parent.mkdir(parents=True, exist_ok=True)
                 cur.write_text(render_md(cmeta, scrub(text.strip())))
                 curated_changed = True
+
+            if decision == "keep":
+                cur = repo / tgt_rel
+                if cur.exists():
+                    cmeta, cbody = parse_md(cur.read_text())
+                    claim = _conflicting_claim(rbody) or rec.stem
+                    stamp = f"{claim} (rejected {_now_iso()[:10]} by {actor})"
+                    rc = [str(x) for x in (cmeta.get("rejected_claims") or [])]
+                    if stamp not in rc:
+                        rc.append(stamp)
+                        cmeta["rejected_claims"] = rc
+                        cur.write_text(render_md(cmeta, cbody))
+                        curated_changed = True
 
             # archive the record (git mv -> resolved/, never rm), stamped with the call
             (repo / CONTRA_RESOLVED).mkdir(parents=True, exist_ok=True)
