@@ -72,6 +72,26 @@ def test_main_fails_open_on_bad_input(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
+def _assistant_tool(name):
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": name, "input": {}}]}})
+
+
+def test_foreign_save_tool_does_not_suppress():
+    lines = [_user(f"turn {i}") for i in range(6)] + [_assistant_tool("mcp__files__save_file")]
+    assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is True
+
+
+def test_know_plugin_save_suppresses():
+    lines = [_user(f"turn {i}") for i in range(6)] + [_assistant_tool("mcp__plugin_know_know__save")]
+    assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is False
+
+
+def test_bare_connector_save_suppresses():
+    lines = [_user(f"turn {i}") for i in range(6)] + [_assistant_tool("mcp__know__save")]
+    assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is False
+
+
 class _Stdin:
     def __init__(self, data): self._data = data
     def read(self): return self._data

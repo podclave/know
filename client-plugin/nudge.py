@@ -50,11 +50,18 @@ def _is_user_prompt(obj):
     return False
 
 
+def _is_know_save(name: str) -> bool:
+    """Only the know connector's save counts — 'save' bare, or an MCP-qualified
+    name that both targets know and ends at the save tool (mcp__know__save,
+    mcp__plugin_know_know__save). A foreign *_save_file must not mute the nudge."""
+    return name == "save" or (name.endswith("__save") and "know" in name)
+
+
 def _has_save(obj):
     if obj.get("type") != "assistant":
         return False
     for c in (obj.get("message") or {}).get("content") or []:
-        if isinstance(c, dict) and c.get("type") == "tool_use" and "save" in (c.get("name") or ""):
+        if isinstance(c, dict) and c.get("type") == "tool_use" and _is_know_save(c.get("name") or ""):
             return True
     return False
 

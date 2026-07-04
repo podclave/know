@@ -63,7 +63,7 @@ The nudge suppresses itself when "a save happened" — but `nudge.py:_has_save` 
 - Consumes: nothing.
 - Produces: `nudge._is_know_save(name: str) -> bool` (used only inside nudge.py; tests import it).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `client-plugin/test_nudge.py`:
 
@@ -88,12 +88,12 @@ def test_bare_connector_save_suppresses():
     assert nudge.should_nudge(lines, min_turns=6, gap_turns=8) is False
 ```
 
-- [ ] **Step 2: Run to verify the first fails**
+- [x] **Step 2: Run to verify the first fails**
 
 Run: `cd client-plugin && python3 -m pytest test_nudge.py -q`
 Expected: `test_foreign_save_tool_does_not_suppress` FAILS (foreign tool currently suppresses); the other two pass.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `client-plugin/nudge.py`, replace the body of `_has_save`'s loop check:
 
@@ -114,12 +114,12 @@ def _has_save(obj):
     return False
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd client-plugin && python3 -m pytest test_nudge.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add client-plugin/nudge.py client-plugin/test_nudge.py
