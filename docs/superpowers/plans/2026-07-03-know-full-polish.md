@@ -3035,7 +3035,7 @@ Deterministic, runnable-anytime measurement of the fast path against a seed set 
 - Consumes: `recall_fast.fast_recall`; optionally `recall.recall` under `--live`.
 - Produces: `eval_recall.evaluate(repo, cases: list[dict]) -> dict` — cases `{"query": str, "expect": [str]}` (`expect: []` = the query SHOULD miss, an honesty check); result `{"total", "ok", "rows": [{"query", "ok", "strength"}]}`. CLI: `.venv/bin/python eval_recall.py <kb-repo> <seed.jsonl> [--live]`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `server/gateway/test_eval_recall.py`:
 
@@ -3068,12 +3068,12 @@ def test_evaluate_counts_a_miss(tmp_path):
     assert r["ok"] == 0 and r["rows"][0]["ok"] is False
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_eval_recall.py -q`
 Expected: FAIL — module missing.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Create `server/gateway/eval_recall.py`:
 
@@ -3146,12 +3146,12 @@ Create `server/gateway/fixtures/eval-seed.example.jsonl`:
 
 (These match nothing until a team copies the file and edits queries/expectations to its own brain — the point of `.example`. Say so in a `# comment`? No — JSONL has no comments; the docs task explains usage.)
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_eval_recall.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/eval_recall.py server/gateway/fixtures/ server/gateway/test_eval_recall.py

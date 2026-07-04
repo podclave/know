@@ -1,0 +1,5 @@
+{"query": "what database do we use", "expect": ["PostgreSQL"]}
+{"query": "how do we deploy", "expect": ["pipeline"]}
+{"query": "who owns the api gateway", "expect": ["Kong"]}
+{"query": "what is our frontend framework", "expect": ["Next.js"]}
+{"query": "quantum blockchain strategy", "expect": []}
