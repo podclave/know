@@ -3292,6 +3292,10 @@ git add docs/OPERATING.md docs/TUNING.md README.md docs/DEVELOPING.md
 git commit -m "docs: OPERATING + TUNING guides; README reflects the new surface"
 ```
 
+- [x] **Step 6 (folded in from review): confirm must not be in the auto-approve allowlist**
+
+Review found `confirm` (a write tool, no deterministic safety gate — relies on the interactive permission prompt) had been added to README's committed-permissions auto-approve array, reversing Task 25's explicit exclusion of confirm from the equivalent managed-overlay allowlist. Reverted; confirm is mentioned in prose alongside save/supersede/resolve as a tool that still prompts, not auto-approved.
+
 ---
 
 ### Task 28: Final verification, review, single draft PR
