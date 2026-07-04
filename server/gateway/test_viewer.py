@@ -63,3 +63,22 @@ def test_viewer_right_secret_renders_html(client):
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert "cytoscape" in r.text and "Gateway" in r.text
+
+
+def test_status_strip_rendered_when_status_passed(tmp_path):
+    d = tmp_path / "curated"; d.mkdir(parents=True)
+    (d / "a.md").write_text("---\ntype: Fact\ntitle: A\n---\nbody\n")
+    from viewer.generator import generate_html
+    html = generate_html(d, bundle_name="t", status={
+        "open_contradictions": ["database.md"],
+        "recent": [("a.md", "2026-07-01")],
+        "stale": 2})
+    assert 'id="know-status"' in html
+    assert "database.md" in html and "2 stale" in html
+
+
+def test_no_status_strip_by_default(tmp_path):
+    d = tmp_path / "curated"; d.mkdir(parents=True)
+    (d / "a.md").write_text("---\ntype: Fact\ntitle: A\n---\nbody\n")
+    from viewer.generator import generate_html
+    assert 'id="know-status"' not in generate_html(d, bundle_name="t")

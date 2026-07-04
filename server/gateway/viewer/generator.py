@@ -9,6 +9,7 @@ viz.css / viz.js are the upstream assets, vendored verbatim.
 """
 from __future__ import annotations
 
+import html as _html
 import json
 import re
 from dataclasses import dataclass, field
@@ -108,17 +109,45 @@ def _build_graph(concepts: list[Concept]) -> dict[str, Any]:
             "types": sorted({c.type for c in concepts}), "palette": _TYPE_PALETTE}
 
 
-def generate_html(bundle_root: Path, bundle_name: str = "know") -> str:
+def _status_panel(status: dict) -> str:
+    """A self-contained fixed footer: open disputes, recent changes, stale count.
+    Server-rendered, inline CSS, no JS — keeps the viewer's no-backend property."""
+    disputes = [_html.escape(str(d)) for d in (status.get("open_contradictions") or [])]
+    recent = [(_html.escape(str(n)), _html.escape(str(w)))
+              for n, w in (status.get("recent") or [])]
+    stale = int(status.get("stale") or 0)
+    drows = "".join(f"<li>{d}</li>" for d in disputes) or "<li>none</li>"
+    rrows = "".join(f"<li>{n} <small>({w})</small></li>" for n, w in recent) or "<li>none</li>"
+    return (
+        '<div id="know-status">'
+        f'<details><summary>{len(disputes)} open dispute(s)</summary><ul>{drows}</ul></details>'
+        f'<details><summary>recent changes</summary><ul>{rrows}</ul></details>'
+        f'<span>{stale} stale fact(s)</span>'
+        '</div>'
+        '<style>#know-status{position:fixed;bottom:0;left:0;right:0;display:flex;'
+        'gap:1.5em;align-items:flex-end;padding:.45em .9em;font:12px system-ui;'
+        'background:rgba(15,23,42,.92);color:#e2e8f0;z-index:50}'
+        '#know-status ul{margin:.3em 0 0;padding-left:1.2em;max-height:30vh;overflow:auto}'
+        '#know-status details{cursor:pointer}#know-status summary{outline:none}</style>'
+    )
+
+
+def generate_html(bundle_root: Path, bundle_name: str = "know", status: dict | None = None) -> str:
     """Walk the OKF bundle at `bundle_root` and return a single self-contained HTML
-    visualization (no backend; cytoscape + marked load from CDN in the browser)."""
+    visualization (no backend; cytoscape + marked load from CDN in the browser).
+    If `status` is given, a server-rendered no-JS status strip (open disputes, recent
+    changes, stale count) is inserted just before </body>."""
     bundle_root = Path(bundle_root)
     concepts = _walk_concepts(bundle_root) if bundle_root.is_dir() else []
     graph = _build_graph(concepts)
     template = (_DIR / "templates" / "viz.html").read_text(encoding="utf-8")
     css = (_DIR / "static" / "viz.css").read_text(encoding="utf-8")
     js = (_DIR / "static" / "viz.js").read_text(encoding="utf-8")
-    return (template
-            .replace("/*__VIZ_CSS__*/", css)
-            .replace("/*__VIZ_JS__*/", js)
-            .replace("__BUNDLE_NAME__", json.dumps(bundle_name))
-            .replace("__BUNDLE_DATA__", json.dumps(graph)))
+    html_out = (template
+                .replace("/*__VIZ_CSS__*/", css)
+                .replace("/*__VIZ_JS__*/", js)
+                .replace("__BUNDLE_NAME__", json.dumps(bundle_name))
+                .replace("__BUNDLE_DATA__", json.dumps(graph)))
+    if status:
+        html_out = html_out.replace("</body>", _status_panel(status) + "</body>", 1)
+    return html_out

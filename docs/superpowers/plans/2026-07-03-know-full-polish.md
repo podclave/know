@@ -1879,7 +1879,7 @@ git commit -m "feat(commands): /know:whatsnew + /know:review; setup orients with
 - Consumes: `secretary.contradiction_records`, `activity.recent_concepts`, `kb_stats.stale_facts`.
 - Produces: `generate_html(bundle_dir, bundle_name=..., status: dict | None = None)` — `status = {"open_contradictions": [str], "recent": [(name, date)], "stale": int}`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `server/gateway/test_viewer.py` (reuse its existing bundle fixture pattern for `generate_html`):
 
@@ -1903,12 +1903,12 @@ def test_no_status_strip_by_default(tmp_path):
     assert 'id="know-status"' not in generate_html(d, bundle_name="t")
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_viewer.py -q`
 Expected: FAIL — unexpected `status` kwarg.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/viewer/generator.py`, add `import html as _html` and:
 
@@ -1958,12 +1958,12 @@ def _viewer_html() -> str:
 
 with imports extended: `from activity import recent_concepts, whatsnew as activity_whatsnew` and `from kb_stats import kb_snapshot, stale_facts, topics_summary`.
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_viewer.py test_app.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/viewer/generator.py server/gateway/app.py server/gateway/test_viewer.py

@@ -21,11 +21,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 import alerts
 import config
-from activity import whatsnew as activity_whatsnew
+from activity import recent_concepts, whatsnew as activity_whatsnew
 from mcp_endpoint import build_router
 from recall import recall as recall_agent
 from secretary import contradiction_records, resolve_contradiction, run_pass
-from kb_stats import kb_snapshot, topics_summary
+from kb_stats import kb_snapshot, stale_facts, topics_summary
 from store import GitStore
 from viewer.generator import generate_html
 
@@ -208,7 +208,11 @@ async def healthz():
 # wrong/missing -> plain 404). Renders the curated/ OKF bundle as a self-contained
 # interactive graph; generated on demand so it's always current.
 def _viewer_html() -> str:
-    return generate_html(KB_REPO / "curated", bundle_name=config.NAME)
+    recs = contradiction_records(KB_REPO)
+    status = {"open_contradictions": [r["target"] for r in recs],
+              "recent": recent_concepts(KB_REPO, 5),
+              "stale": len(stale_facts(KB_REPO))}
+    return generate_html(KB_REPO / "curated", bundle_name=config.NAME, status=status)
 
 
 async def _viewer(path_secret: str):
