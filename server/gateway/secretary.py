@@ -407,21 +407,38 @@ def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | 
         return {"status": "busy", "reason": "curation_in_progress"}
 
 
+_STOP = {"the", "and", "for", "with", "that", "this", "from", "should", "will",
+         "when", "what", "team", "uses", "use", "are", "was", "has", "have",
+         "our", "all", "its", "into", "over", "only", "been", "your", "each"}
+
+
+def _sig_tokens(meta: dict, body: str, cap: int = 10) -> list:
+    """Distinctive tokens that identify a fact: title tokens (>3 chars, non-stopword)
+    plus the longest (≈rarest) body tokens not already in the title. Used by the
+    representation guard and the provenance backfill."""
+    title = [t for t in re.findall(r"[a-z0-9]+", str(meta.get("title", "")).lower())
+             if len(t) > 3 and t not in _STOP]
+    bodyt = {t for t in re.findall(r"[a-z0-9]+", body.lower())
+             if len(t) > 5 and t not in _STOP}
+    extra = sorted(bodyt - set(title), key=len, reverse=True)[:4]
+    return (list(dict.fromkeys(title)) + extra)[:cap]
+
+
 def _represented(repo: Path, raw_rel: str, target_text: str) -> bool:
-    """Is the gist of a raw fact present in `target_text`? Majority of the fact title's
-    significant (len>3) tokens must appear. Verifies a fact actually lives somewhere
-    before we move it out of raw/ — content-based, tolerant of rewording, and it blocks
-    a manifest that claims incorporation the agent didn't actually perform. Falls back to
-    'target non-empty' when the title has no distinctive tokens to check."""
+    """Is the gist of a raw fact verifiably present in `target_text`? Majority of the
+    fact's distinctive tokens (title + rare body tokens) must appear. A fact with
+    NOTHING distinctive to check is DEFERRED (returns False) — deferring is cheap;
+    wrongly evicting a fact from raw/ silently drops it from the read path."""
     from store import parse_md
     if not target_text:
         return False
-    meta, _ = parse_md((repo / raw_rel).read_text())
-    toks = {t for t in re.findall(r"[a-z0-9]+", str(meta.get("title", "")).lower()) if len(t) > 3}
+    meta, body = parse_md((repo / raw_rel).read_text())
+    toks = _sig_tokens(meta, body)
     if not toks:
-        return True  # nothing distinctive to verify; target is non-empty
+        return False
     hits = sum(1 for t in toks if t in target_text)
-    return hits >= max(1, len(toks) // 2)
+    need = 1 if len(toks) == 1 else max(2, (len(toks) + 1) // 2)
+    return hits >= need
 
 
 def _move_to_superseded(repo: Path, raw_ids, incorporated):

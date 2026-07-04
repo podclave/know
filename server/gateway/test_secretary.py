@@ -476,3 +476,39 @@ def test_run_pass_threads_cost_into_result_and_note(repo):
     body = subprocess.run(["git", "-C", str(repo.repo), "log", "-1", "--format=%b"],
                           capture_output=True, text=True).stdout
     assert "pass_usd=0.0042" in body
+
+
+# --- representation guard: distinctive tokens, defers when unverifiable --------
+from secretary import _represented, _sig_tokens
+from store import render_md
+
+
+def _raw_fact(repo, name, title, body):
+    (repo / "raw").mkdir(parents=True, exist_ok=True)
+    p = repo / "raw" / name
+    p.write_text(render_md({"type": "Fact", "title": title, "id": name[:-3]}, body))
+    return f"raw/{name}"
+
+
+def test_represented_defers_when_no_distinctive_tokens(repo):
+    rel = _raw_fact(repo.repo, "x1.md", "Fix the db", "Do it now.")
+    # nothing >3 chars survives the stopword/length filters -> must NOT auto-pass
+    assert _represented(repo.repo, rel, "a big curated bundle full of text") is False
+
+
+def test_represented_needs_majority_not_coincidence(repo):
+    rel = _raw_fact(repo.repo, "x2.md", "Payments service uses stripe webhooks",
+                    "The payments service verifies stripe webhook signatures with the vault key.")
+    # bundle mentions one common token only -> not represented
+    assert _represented(repo.repo, rel, "our payments roadmap for the quarter") is False
+    # bundle actually containing the fact's distinctive tokens -> represented
+    bundle = ("the payments service handles stripe webhooks and verifies "
+              "signatures using the vault key")
+    assert _represented(repo.repo, rel, bundle) is True
+
+
+def test_sig_tokens_prefers_title_then_distinct_body_tokens():
+    toks = _sig_tokens({"title": "Primary database is PostgreSQL 16"},
+                       "Standardized on postgresql sixteen for analytics workloads.")
+    assert "postgresql" in toks and "database" in toks
+    assert len(toks) <= 10

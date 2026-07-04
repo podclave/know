@@ -249,7 +249,7 @@ The guard that lets a fact leave `raw/` is too weak: a title with no >3-char tok
 - Consumes: `store.parse_md`.
 - Produces: `secretary._sig_tokens(meta: dict, body: str, cap: int = 10) -> list[str]` (Task 18's provenance backfill reuses it) and the strengthened `_represented(repo, raw_rel, target_text) -> bool`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_secretary.py` (use the existing repo fixture pattern in that file — a tmp git repo with `raw/`; write raw facts with `store.render_md`):
 
@@ -289,12 +289,12 @@ def test_sig_tokens_prefers_title_then_distinct_body_tokens():
     assert len(toks) <= 10
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py -q -k represented`
 Expected: FAIL — `_sig_tokens` not defined; the no-token case currently returns True.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Replace `_represented` in `server/gateway/secretary.py` with:
 
@@ -333,12 +333,12 @@ def _represented(repo: Path, raw_rel: str, target_text: str) -> bool:
     return hits >= need
 ```
 
-- [ ] **Step 4: Run the full secretary suite**
+- [x] **Step 4: Run the full secretary suite**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_secretary.py -q`
 Expected: ALL PASS. Any existing test that relied on the old auto-pass fallback (a titleless fact being moved) now expects a defer — update such tests in place; the invariant being tested got *stronger*, the test should assert the fact stays in `raw/`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/secretary.py server/gateway/test_secretary.py
