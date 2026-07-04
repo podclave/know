@@ -31,7 +31,7 @@
 - Consumes: nothing.
 - Produces: a verified-green baseline every later task's "tests pass" step compares against.
 
-- [ ] **Step 1: Create the venv and install deps**
+- [x] **Step 1: Create the venv and install deps**
 
 Run:
 ```bash
@@ -39,12 +39,12 @@ cd server/gateway && python3 -m venv .venv && .venv/bin/pip install -q -r requir
 ```
 Expected: exits 0.
 
-- [ ] **Step 2: Run the full suite**
+- [x] **Step 2: Run the full suite**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest -q`
 Expected: all tests PASS (baseline count noted for later comparison). Also run the client tests: `cd ../../client-plugin && python3 -m pytest -q test_nudge.py` — PASS.
 
-- [ ] **Step 3: Confirm branch**
+- [x] **Step 3: Confirm branch**
 
 Run: `git branch --show-current`
 Expected: `worktree-know-full-polish`. No commit (nothing changed).
