@@ -373,9 +373,11 @@ ok "CLI save+recall smoke passed (tools fire); canary cleaned up"
 # --- 11. onboarding card -----------------------------------------------------
 BASE_URL="$SPRITE_URL/mcp/$SECRET"
 # Build the scheduled wake command WITH the env it needs: wake.py reads KNOW_NAME,
-# KNOW_MODEL, and KNOW_ALERT_WEBHOOK from os.environ, but a scheduler (Podclave Schedule
-# or crontab) runs outside the sprite-env service env and won't inherit those values.
+# KNOW_MODEL, KNOW_SECRETARY_MODEL, and KNOW_ALERT_WEBHOOK from os.environ, but a
+# scheduler (Podclave Schedule or crontab) runs outside the sprite-env service env
+# and won't inherit those values.
 WAKE_CMD="KNOW_NAME='$NAME' KNOW_MODEL='$MODEL'"
+[ -n "${KNOW_SECRETARY_MODEL:-}" ] && WAKE_CMD="$WAKE_CMD KNOW_SECRETARY_MODEL='$KNOW_SECRETARY_MODEL'"
 [ -n "${KNOW_ALERT_WEBHOOK:-}" ] && WAKE_CMD="$WAKE_CMD KNOW_ALERT_WEBHOOK='$KNOW_ALERT_WEBHOOK'"
 WAKE_CMD="$WAKE_CMD $PYBIN $GW_DIR/wake.py"
 if [ "$REMOTE_MODE" = remote ]; then

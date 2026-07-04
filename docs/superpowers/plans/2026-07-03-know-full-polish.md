@@ -2642,6 +2642,10 @@ git add server/gateway/config.py server/gateway/recall.py server/gateway/secreta
 git commit -m "feat(config): independent model pins for recall vs secretary"
 ```
 
+- [x] **Step 6 (folded in from review): thread KNOW_SECRETARY_MODEL into WAKE_CMD**
+
+Review found the override reached the service env but not the scheduler-spawned wake process, so scheduled reconcile passes silently ignored it while event-driven passes honored it. WAKE_CMD now threads KNOW_SECRETARY_MODEL, matching the KNOW_ALERT_WEBHOOK precedent.
+
 ---
 
 ### Task 22: Policy/safety prompt split + the Tuning cookbook
