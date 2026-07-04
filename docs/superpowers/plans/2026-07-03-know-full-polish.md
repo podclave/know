@@ -511,7 +511,7 @@ git commit -m "feat(alerts): shared webhook helper; event-driven secretary error
 - Consumes: `store._git`, `store.push_mirror`, `alerts.alert` (as `wake._alert`), `config.MIRROR_REMOTE`.
 - Produces: `wake.mirror_lag(repo) -> int | None` (commits local HEAD is ahead of the mirror; `None` when no mirror remote). Task 13's digest reuses it.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_wake.py` (same fake-`_git` style as the file's existing tests):
 
@@ -554,12 +554,12 @@ def test_wake_alerts_when_mirror_stays_behind(tmp_path):
     assert any("behind" in str(c) for c in alert.call_args_list)
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_wake.py -q`
 Expected: FAIL — `mirror_lag` not defined.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/wake.py`, add `from store import _git, push_mirror` (extend the existing import) and:
 
@@ -601,12 +601,12 @@ In `wake()`, after the mirror pull/reconcile block and before the liveness lines
         out["mirror_lag_error"] = str(e)
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_wake.py -q`
 Expected: ALL PASS (existing tests keep passing: their fake `_git` returns `""` for `ls-remote`/`rev-list`, so `mirror_lag` returns None on the no-remote test and 0-ish elsewhere; if an existing test trips on the new block, extend its fake `_git` with the two new subcommands as shown in `_lag_git`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/wake.py server/gateway/test_wake.py

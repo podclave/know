@@ -20,7 +20,7 @@ import config
 from alerts import alert as _alert
 from kb_stats import kb_snapshot
 from secretary import run_pass
-from store import _git
+from store import _git, push_mirror
 
 
 def _last_secretary_age(repo) -> float | None:
@@ -28,6 +28,24 @@ def _last_secretary_age(repo) -> float | None:
     out = _git(repo, "log", "--format=%ct", f"--author={config.SECRETARY_IDENTITY[1]}",
                "-1", check=False).stdout.strip()
     return (time.time() - float(out)) if out else None
+
+
+def mirror_lag(repo) -> int | None:
+    """How many commits local HEAD is ahead of the mirror remote — i.e. how much
+    KB history would be lost if this box died right now. None = no mirror wired."""
+    remotes = _git(repo, "remote", check=False).stdout.split()
+    if config.MIRROR_REMOTE not in remotes:
+        return None
+    out = _git(repo, "ls-remote", config.MIRROR_REMOTE, "HEAD", check=False).stdout.split()
+    remote_sha = out[0] if out else ""
+    if not remote_sha:  # empty remote: everything local is unbacked
+        r = _git(repo, "rev-list", "--count", "HEAD", check=False).stdout.strip()
+    else:
+        r = _git(repo, "rev-list", "--count", f"{remote_sha}..HEAD", check=False).stdout.strip()
+    try:
+        return int(r)
+    except ValueError:
+        return None
 
 
 def wake(repo) -> dict:
@@ -54,6 +72,20 @@ def wake(repo) -> dict:
     except Exception as e:  # noqa: BLE001
         out["mirror_error"] = str(e)
         _alert(f"wake error: {e}")
+    # backup health: local commits the mirror doesn't have = data at risk
+    try:
+        lag = mirror_lag(repo)
+        if lag:
+            push_mirror(repo)           # try to self-heal before crying wolf
+            lag = mirror_lag(repo)
+        if lag:
+            out["mirror_lag"] = lag
+            _alert(f"mirror is {lag} commit(s) behind — backup pushes are failing "
+                   f"(check the deploy key / remote); the KB is at risk if this box dies")
+        elif lag == 0:
+            out["mirror_lag"] = 0
+    except Exception as e:  # noqa: BLE001
+        out["mirror_lag_error"] = str(e)
     # liveness + inventory
     age = _last_secretary_age(repo)
     out["last_curation_secs_ago"] = round(age) if age is not None else None
