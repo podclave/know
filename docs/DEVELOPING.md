@@ -32,8 +32,24 @@ installer). The KB data repo (`~/know-kb` by default) is the truth.
 - **`recall.py`** — `recall(query)` runs a cheap read-only agent (`Read`/`Grep`/`Glob`)
   over the repo; the `curated/` OKF bundle first, raw/ on a miss. The §5.5 observables
   (empty-brain honesty, curated-K-vs-raw-M count, loud auth-invalid message) are computed
-  **deterministically in Python**, not left to the model.
+  **deterministically in Python**, not left to the model. The agent path is gated by
+  `KNOW_RECALL_DAILY_CAP` (default 200/UTC day) and logs every query to
+  `~/.know/recall-log.jsonl`.
+- **`recall_fast.py`** — the deterministic fast path: keyword-scores query tokens
+  against each curated concept's frontmatter + body, no agent call. A STRONG hit
+  returns the docs verbatim (free, instant); WEAK/NONE fall through to the agent path.
+  DISPUTED + staleness flags are computed here, never left to a model.
 - **`secretary.py`** — the curator (see safety model below).
+- **`activity.py`** — deterministic "what changed" off the KB's own git history:
+  `whatsnew()` (new/updated facts, disputes filed/resolved) backs the `whatsnew` tool,
+  `/know:whatsnew`, and the weekly digest; `recent_concepts()` backs the viewer's status
+  strip.
+- **`alerts.py`** — best-effort out-of-band alerting (`KNOW_ALERT_WEBHOOK`, Slack-style).
+  One function, three callers: wake reconcile failures, mirror-lag detection, and
+  event-driven secretary pass errors. No webhook configured → silent no-op.
+- **`eval_recall.py`** — the recall quality harness (`docs/OPERATING.md` §Measuring
+  recall quality): scores the fast path against a seed set of query/expected-substring
+  pairs; `--live` also exercises the agent path. Informational only, never a trigger.
 - **`config.py`** — the two reserved bot identities, paths, model-pin resolution, the
   agent recursion-guard env.
 - **`boot_check.py`** — the agent-runtime version check (the SDK's *bundled* CLI version),
@@ -153,11 +169,14 @@ with 9 resolving cross-links, 0 broken; idempotent on re-run.
 
 ## Known limitations (deliberate)
 
-- **Cheap-tier recall has a quality ceiling** as `raw/` grows. The fix is a **manual**
-  re-pin to a costlier model (edit the CLAUDE.md model line + re-run install) — never a
-  metric-driven auto-bump (a "miss" usually just means the brain doesn't have that
-  fact; recall says so honestly). The §7 canonical-seed-set hit/miss is informational
-  only and not wired as a trigger.
+- **Cheap-tier recall has a quality ceiling, but only on the agent fallback** — the
+  deterministic fast path (`recall_fast.py`) is keyword scoring, not a model call, so
+  it has no model tier to begin with. The ceiling is on the agent path that fast-path
+  misses fall through to as `raw/` grows. The fix is a **manual** re-pin via
+  `KNOW_RECALL_MODEL` (edit the service env + re-run install) — never a metric-driven
+  auto-bump (a "miss" usually just means the brain doesn't have that fact; recall says
+  so honestly). `eval_recall.py`'s hit/miss report is informational only and not wired
+  as a trigger.
 - **Capture is uniform-by-reliance, not in-practice** — only model-initiated capture is
   load-bearing; the CC plugin nudges it but web/cowork have no hook, so a cowork-heavy
   team builds a thinner brain unless a power user feeds it.
@@ -167,6 +186,15 @@ with 9 resolving cross-links, 0 broken; idempotent on re-run.
 - **Attribution is self-asserted**, the secret is shared, and the bot/human classifier
   is forgery-resistant not -proof — all fine for a trusted team, all out of the threat
   model. Commit signing is harden-later.
+- **SessionStart interpolation of the plugin's `user_config` is version-dependent.**
+  `hooks.json` passes the connector URL as `KNOW_MCP_URL='${user_config.mcp_url}'`; the
+  official plugins reference documents this substitution, but the live headless probe
+  run during development (`claude --debug hooks -p "hi"`) was inconclusive — hooks
+  registered, but no affirmative evidence the SessionStart subprocess ran to
+  completion. The hook degrades silently either way: `session_start.py`'s `_url()`
+  rejects an unexpanded `${...}` literal and falls back to `KNOW_MCP_URL` from the
+  shell/managed-overlay env, so a Claude Code version where interpolation doesn't fire
+  just means no ambient summary (never a broken session).
 
 ## Tests
 

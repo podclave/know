@@ -90,8 +90,8 @@ write access) — a least-privilege, per-box credential scoped to that one repo.
 team runs the brain. This URL **is** the credential — treat it like a password.
 
 **2. Install the `know` plugin, scoped to the folder you want it in.** You get the
-connector + the `/know:recall`, `/know:ingest`, `/know:contradictions`, `/know:resolve`, `/know:commit`
-commands + an opt-out nudge to commit learnings. Use `--scope local` (this folder, just you) — **never** the default `user` scope,
+connector + the `/know:recall`, `/know:ingest`, `/know:contradictions`, `/know:resolve`, `/know:commit`,
+`/know:whatsnew`, `/know:review` commands + an opt-out nudge to commit learnings. Use `--scope local` (this folder, just you) — **never** the default `user` scope,
 which enables the brain in *every* folder you open:
 
 ```
@@ -108,8 +108,10 @@ know@know` + `claude plugin marketplace remove know`, then redo with `--scope lo
 
 **3. Verify and use it.** Run `claude` in that folder, then `/know:setup` (confirms the
 connection) — or just ask *"what does the team know about X?"*. The first call may pause a
-moment while an idle brain wakes. From then on Claude recalls when you ask about the
-team/project and saves durable facts as they come up.
+moment while an idle brain wakes. Sessions open with an ambient one-line brain summary
+once the connector is configured, so Claude knows what the team knows before you ask.
+From then on Claude recalls when you ask about the team/project and saves durable facts
+as they come up.
 
 **Bringing in existing docs.** Starting from scattered PRDs, notes, and research? Run
 `/know:ingest <files-or-folder>` — Claude reads the docs from here (local files, or
@@ -123,7 +125,7 @@ brain auto-enables **per-project** for everyone on clone + trust:
 ```json
 { "extraKnownMarketplaces": { "know": { "source": { "source": "github", "repo": "podclave/know" } } },
   "enabledPlugins": { "know@know": true },
-  "permissions": { "allow": ["mcp__plugin_know_know__recall","mcp__plugin_know_know__list","mcp__plugin_know_know__contradictions","mcp__plugin_know_know__viewer","mcp__plugin_know_know__summary","mcp__plugin_know_know__whatsnew"] } }
+  "permissions": { "allow": ["mcp__plugin_know_know__recall","mcp__plugin_know_know__list","mcp__plugin_know_know__contradictions","mcp__plugin_know_know__viewer","mcp__plugin_know_know__summary","mcp__plugin_know_know__whatsnew","mcp__plugin_know_know__confirm"] } }
 ```
 
 Reads auto-approve; `save`/`supersede`/`resolve` still prompt. Each teammate sets their own
@@ -178,6 +180,9 @@ visualizer rendered on demand from the live bundle; same secret-in-path as the c
 Don't have the URL handy? Just ask your Claude *"what's the brain viewer URL?"* — the
 `viewer` tool returns it for your brain (no guessing).
 
+The installer mints a separate read-only viewer secret — the viewer URL is safe to
+share more widely than the connector URL.
+
 ## Keeping it alive
 
 A brain spins down when idle and auto-resumes on first connect. The one event the box
@@ -186,7 +191,9 @@ can't see while idle — an off-box edit pushed to the remote — is handled by 
 plain crontab entry on a VM. A spun-down Sprite cannot run cron itself, so on Sprite the
 heartbeat must be an off-box scheduler like a Podclave Schedule; a local crontab only
 suits an always-on VM. It pulls the remote and reconciles any human edits. There
-is no `/wake` HTTP endpoint; the heartbeat is a direct CLI command.
+is no `/wake` HTTP endpoint; the heartbeat is a direct CLI command. Schedule `wake.py
+--digest` weekly for a team digest to the alert webhook. Day-2 operations (backups,
+alerts, spend controls, health) live in [docs/OPERATING.md](docs/OPERATING.md).
 
 ## Commit learnings (the nudge)
 
@@ -195,8 +202,8 @@ facts, it prompts Claude to propose them for your approval — nothing is saved 
 yes. Use `/know:commit` at any point to trigger this on demand. Tunables: set
 `KNOW_NUDGE=0` to disable the automatic nudge, `KNOW_NUDGE_MIN_TURNS` to raise the
 minimum turns before it fires (default 6), or `KNOW_NUDGE_GAP_TURNS` to widen the
-cooldown between nudges (default 8). The nudge reuses the same `mcp_url` you set at
-install — nothing extra to configure.
+cooldown between nudges (default 8). Sessions also start with an ambient brain summary
+(SessionStart hook); disable with `KNOW_SESSION_CONTEXT=0`.
 
 ## Editing the brain directly (power users)
 
@@ -211,12 +218,17 @@ the record automatically. Reconcile happens on the next scheduled `wake` heartbe
 The secret rides in the URL path, so under HTTPS it's encrypted in transit (only the
 hostname is visible to a sniffer); the exposure is at-rest logs (the brain's own access
 logs and Anthropic's connector storage). **Treat the URL like a password.** It's one
-shared team secret with no per-user scoping; rotate by re-running the installer with a
-new secret and re-issuing the connect card. Saves are scrubbed for common secret
-patterns before they hit git, but don't put credentials in facts. Attribution is
-self-asserted and unverified — fine for a trusted team, not an authentication boundary.
+shared team secret with no per-user scoping. Rotate everything with `install-know.sh
+--rotate-secret` (kills the connector and viewer URLs together; re-issue the printed
+card). Agent-backed recalls are capped per day (`KNOW_RECALL_DAILY_CAP`, default 200)
+to bound the blast radius of a leaked URL — the deterministic fast path stays
+uncapped. Saves are scrubbed for common secret patterns before they hit git, but don't
+put credentials in facts. Attribution is self-asserted and unverified — fine for a
+trusted team, not an authentication boundary.
 
 ## Developing
 
 See [docs/DEVELOPING.md](docs/DEVELOPING.md) for architecture, the safety model behind
 the secretary, and the test suites (`cd server/gateway && .venv/bin/python -m pytest`).
+Running a brain day-to-day: [docs/OPERATING.md](docs/OPERATING.md). Tuning a brain's
+behavior: [docs/TUNING.md](docs/TUNING.md).

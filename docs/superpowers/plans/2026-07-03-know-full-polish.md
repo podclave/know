@@ -3172,7 +3172,7 @@ git commit -m "feat(eval): recall eval harness — fast-path hit rate on a team 
 - Consumes: every feature above (this task documents them).
 - Produces: docs a new operator/teammate can act on without reading code.
 
-- [ ] **Step 1: Create `docs/OPERATING.md`**
+- [x] **Step 1: Create `docs/OPERATING.md`**
 
 ```markdown
 # Operating a know brain
@@ -3234,7 +3234,7 @@ Add `--live` to also exercise the agent path (costs money). Informational only �
 miss usually means the brain doesn't hold the fact; save it.
 ```
 
-- [ ] **Step 2: Create `docs/TUNING.md`**
+- [x] **Step 2: Create `docs/TUNING.md`**
 
 ```markdown
 # Tuning a know brain
@@ -3266,7 +3266,7 @@ write-whitelist, contradiction queueing (no auto-picked winners), one revertable
 commit per pass.
 ```
 
-- [ ] **Step 3: README edits**
+- [x] **Step 3: README edits**
 
 Precise changes (keep everything not listed):
 
@@ -3279,11 +3279,11 @@ Precise changes (keep everything not listed):
 7. **"Security note"** — add rotation one-liner: `Rotate everything with install-know.sh --rotate-secret.` and mention the recall spend cap. Replace `rotate by re-running the installer with a new secret` accordingly.
 8. **Bottom** — extend the Developing pointer paragraph with links to `docs/OPERATING.md` and `docs/TUNING.md`.
 
-- [ ] **Step 4: DEVELOPING.md edits**
+- [x] **Step 4: DEVELOPING.md edits**
 
 In "The pieces", add lines for `recall_fast.py` (deterministic fast path), `activity.py` (whatsnew/recent), `alerts.py` (webhook), `eval_recall.py` (harness). In "Known limitations": rewrite the first bullet — cheap-tier recall now applies only to the agent fallback (the fast path is deterministic); note `KNOW_RECALL_MODEL` as the re-pin knob. Add a bullet: SessionStart interpolation of plugin user-config is version-dependent; the hook degrades silently (record what Task 14's probe found).
 
-- [ ] **Step 5: Verify + commit**
+- [x] **Step 5: Verify + commit**
 
 Run: `grep -rn "mcp_url you set at install" README.md || echo "stale copy gone"` → expect `stale copy gone`. Skim-render: `python3 -c "print(open('README.md').read().count('know:whatsnew'))"` → ≥1.
 
