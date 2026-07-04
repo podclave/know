@@ -1198,7 +1198,7 @@ A compact, deterministic "what does this brain cover" — consumed by the Sessio
 - Consumes: `fact_counts`, `kb_snapshot`, `store.parse_md` (lazy).
 - Produces: `kb_stats.topics_summary(repo, name: str = "know", max_chars: int = 1500) -> str`; MCP tool `summary` (no args); `Handlers.summary() -> str`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `server/gateway/test_kb_stats.py`:
 
@@ -1237,12 +1237,12 @@ def test_summary_tool_listed_and_dispatched():
 
 (If `test_mcp_endpoint.py` lacks `import asyncio`, add it.)
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_kb_stats.py test_mcp_endpoint.py -q`
 Expected: FAIL on the new tests.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 In `server/gateway/kb_stats.py`:
 
@@ -1312,12 +1312,12 @@ In `server/gateway/app.py` `Handlers`, add (plus `from kb_stats import kb_snapsh
         return await asyncio.to_thread(topics_summary, self.repo, config.NAME)
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_kb_stats.py test_mcp_endpoint.py test_app.py -q`
 Expected: ALL PASS. If `test_mcp_endpoint.py` has a test asserting the exact tool count/set, update it to include `summary` (and note Tasks 12/20 will add `whatsnew`/`confirm` — update it once more there).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/kb_stats.py server/gateway/mcp_endpoint.py server/gateway/app.py \

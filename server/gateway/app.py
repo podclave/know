@@ -24,7 +24,7 @@ import config
 from mcp_endpoint import build_router
 from recall import recall as recall_agent
 from secretary import contradiction_records, resolve_contradiction, run_pass
-from kb_stats import kb_snapshot
+from kb_stats import kb_snapshot, topics_summary
 from store import GitStore
 from viewer.generator import generate_html
 
@@ -100,6 +100,9 @@ class Handlers:
         return (f"Resolved the dispute on \"{r['target']}\": {verb} (decided by "
                 f"{r['actor']}). The contradiction is closed and archived to "
                 f"contradictions/resolved/ as an audit trail.")
+
+    async def summary(self) -> str:
+        return await asyncio.to_thread(topics_summary, self.repo, config.NAME)
 
 
 KB_REPO = config.KB_REPO

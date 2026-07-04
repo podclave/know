@@ -57,3 +57,21 @@ def test_stale_days_env_override(monkeypatch):
     assert stale_days() == 30
     monkeypatch.setenv("KNOW_STALE_DAYS", "junk")
     assert stale_days() == 365
+
+
+from kb_stats import topics_summary
+
+
+def test_topics_summary_groups_by_type(tmp_path):
+    d = tmp_path / "curated"; d.mkdir(parents=True)
+    (d / "db.md").write_text("---\ntype: Decision\ntitle: Primary database is PostgreSQL 16\n"
+                             "tags: [database]\ntimestamp: '2026-06-01T00:00:00Z'\n---\nx\n")
+    (d / "kong.md").write_text("---\ntype: Architecture\ntitle: API gateway is Kong\n"
+                               "tags: [infra]\ntimestamp: '2026-06-01T00:00:00Z'\n---\nx\n")
+    out = topics_summary(tmp_path, name="acme")
+    assert "acme" in out and "Decision (1)" in out and "Architecture (1)" in out
+    assert "PostgreSQL 16" in out and "Kong" in out
+
+
+def test_topics_summary_empty_brain(tmp_path):
+    assert "empty" in topics_summary(tmp_path).lower()

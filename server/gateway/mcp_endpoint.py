@@ -109,6 +109,12 @@ TOOLS = [
        "viewer / graph / browse / visualizer URL — do NOT guess a URL; this returns the "
        "real one for this brain.",
        {}),
+    _t("summary",
+       "A compact overview of what this team brain covers — fact counts grouped by "
+       "type with titles, top tags, open disputes, stale-fact count. Call when the "
+       "user asks what the brain/team knows overall, or to orient a new teammate. "
+       "For a specific question use `recall` instead.",
+       {}),
 ]
 
 
@@ -166,6 +172,8 @@ async def call_tool(name: str, args: dict, attribution: str, handlers, request_b
         return await handlers.resolve(
             ident=_req_str(args, "id"), decision=decision,
             correction=correction, note=_opt_str(args, "note"), attribution=attribution)
+    if name == "summary":
+        return await handlers.summary()
     raise ToolError(f"unhandled tool: {name}")  # a TOOLS entry with no dispatch branch
 
 

@@ -2,6 +2,8 @@
 run with no git and no claude — they exercise only the JSON-RPC / secret-path layer.
 Auth is the secret path (not a bearer header) and the tool table is
 recall/save/list/supersede."""
+import asyncio
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -44,6 +46,10 @@ class FakeHandlers:
     async def resolve(self, ident, decision, correction, note, attribution):
         self.calls.append(("resolve", ident, decision, correction, note, attribution))
         return f"resolved {ident} ({decision})"
+
+    async def summary(self):
+        self.calls.append(("summary",))
+        return "brain summary"
 
 
 @pytest.fixture()
@@ -139,7 +145,8 @@ def test_tools_list_is_the_full_surface(harness):
     client, _ = harness
     tools = rpc(client, "tools/list").json()["result"]["tools"]
     assert {t["name"] for t in tools} == {
-        "recall", "save", "list", "supersede", "contradictions", "resolve", "viewer"}
+        "recall", "save", "list", "supersede", "contradictions", "resolve", "viewer",
+        "summary"}
     for t in tools:
         assert t["description"] and t["inputSchema"]["type"] == "object"
 
@@ -274,3 +281,14 @@ def test_save_description_is_user_gated(harness):
     assert "approved" in desc
     assert "without being asked" not in desc
     assert "on your own initiative" in desc
+
+
+def test_summary_tool_listed_and_dispatched():
+    from mcp_endpoint import TOOLS, call_tool
+    assert any(t["name"] == "summary" for t in TOOLS)
+
+    class H:
+        async def summary(self):
+            return "the summary"
+    out = asyncio.run(call_tool("summary", {}, "alice", H()))
+    assert out == "the summary"
