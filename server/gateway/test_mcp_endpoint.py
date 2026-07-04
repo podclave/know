@@ -51,6 +51,10 @@ class FakeHandlers:
         self.calls.append(("summary",))
         return "brain summary"
 
+    async def whatsnew(self, days):
+        self.calls.append(("whatsnew", days))
+        return f"whatsnew-result:{days}"
+
 
 @pytest.fixture()
 def harness():
@@ -146,7 +150,7 @@ def test_tools_list_is_the_full_surface(harness):
     tools = rpc(client, "tools/list").json()["result"]["tools"]
     assert {t["name"] for t in tools} == {
         "recall", "save", "list", "supersede", "contradictions", "resolve", "viewer",
-        "summary"}
+        "summary", "whatsnew"}
     for t in tools:
         assert t["description"] and t["inputSchema"]["type"] == "object"
 
@@ -218,6 +222,28 @@ def test_contradictions_dispatches(harness):
     r = call(client, "contradictions", {})
     assert h.calls[-1] == ("contradictions",)
     assert r.json()["result"]["content"][0]["text"] == "no open contradictions"
+
+
+def test_whatsnew_defaults_and_dispatches(harness):
+    client, h = harness
+    r = call(client, "whatsnew", {})
+    assert h.calls[-1] == ("whatsnew", 7)
+    assert r.json()["result"]["content"][0]["text"] == "whatsnew-result:7"
+
+
+def test_whatsnew_clamps_days_to_1_90(harness):
+    client, h = harness
+    call(client, "whatsnew", {"days": 0})
+    assert h.calls[-1] == ("whatsnew", 1)
+    call(client, "whatsnew", {"days": 9000})
+    assert h.calls[-1] == ("whatsnew", 90)
+
+
+def test_whatsnew_rejects_non_numeric_days(harness):
+    client, h = harness
+    body = call(client, "whatsnew", {"days": "soon"}).json()["result"]
+    assert body["isError"] is True and "days" in body["content"][0]["text"]
+    assert h.calls == []
 
 
 def test_resolve_dispatches_with_attribution(harness):

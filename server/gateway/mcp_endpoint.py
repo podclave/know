@@ -115,6 +115,12 @@ TOOLS = [
        "user asks what the brain/team knows overall, or to orient a new teammate. "
        "For a specific question use `recall` instead.",
        {}),
+    _t("whatsnew",
+       "What changed in the team brain recently — new facts, updated facts, disputes "
+       "filed/resolved, grouped and attributed. Call when the user asks what's new / "
+       "what the team learned lately / what changed since they were away.",
+       {"days": {"type": "integer",
+                 "description": "Look-back window in days (default 7, max 90)"}}),
 ]
 
 
@@ -174,6 +180,13 @@ async def call_tool(name: str, args: dict, attribution: str, handlers, request_b
             correction=correction, note=_opt_str(args, "note"), attribution=attribution)
     if name == "summary":
         return await handlers.summary()
+    if name == "whatsnew":
+        days = args.get("days", 7)
+        try:
+            days = max(1, min(90, int(days)))
+        except (TypeError, ValueError):
+            raise ToolError("days must be a number of days (1-90)")
+        return await handlers.whatsnew(days)
     raise ToolError(f"unhandled tool: {name}")  # a TOOLS entry with no dispatch branch
 
 

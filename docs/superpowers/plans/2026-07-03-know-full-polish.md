@@ -1339,7 +1339,7 @@ git commit -m "feat(summary): deterministic brain overview as an MCP tool"
 - Consumes: `store._git`, `config.BOT_EMAILS`.
 - Produces: `activity.whatsnew(repo, days: int = 7) -> str`; `activity.recent_concepts(repo, n: int = 5) -> list[tuple[str, str]]` (filename, date — Task 16's viewer strip uses it); MCP tool `whatsnew` (`days` integer, optional); `Handlers.whatsnew(days: int) -> str`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `server/gateway/test_activity.py`:
 
@@ -1384,12 +1384,12 @@ def test_recent_concepts_newest_first_no_index(tmp_path):
     assert names[0] == "b.md" and "index.md" not in names
 ```
 
-- [ ] **Step 2: Run to verify failure**
+- [x] **Step 2: Run to verify failure**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_activity.py -q`
 Expected: FAIL — module doesn't exist.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Create `server/gateway/activity.py`:
 
@@ -1492,12 +1492,12 @@ In `server/gateway/app.py` `Handlers` (plus `from activity import whatsnew as ac
         return await asyncio.to_thread(activity_whatsnew, self.repo, days)
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run: `cd server/gateway && .venv/bin/python -m pytest test_activity.py test_mcp_endpoint.py -q`
 Expected: ALL PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add server/gateway/activity.py server/gateway/test_activity.py \

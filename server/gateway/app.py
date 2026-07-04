@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 import alerts
 import config
+from activity import whatsnew as activity_whatsnew
 from mcp_endpoint import build_router
 from recall import recall as recall_agent
 from secretary import contradiction_records, resolve_contradiction, run_pass
@@ -103,6 +104,9 @@ class Handlers:
 
     async def summary(self) -> str:
         return await asyncio.to_thread(topics_summary, self.repo, config.NAME)
+
+    async def whatsnew(self, days: int) -> str:
+        return await asyncio.to_thread(activity_whatsnew, self.repo, days)
 
 
 KB_REPO = config.KB_REPO
