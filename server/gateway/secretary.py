@@ -81,12 +81,16 @@ Repository layout:
 
 Your task this pass:
 1. For each fact in raw/, fold it into curated/: create or update a well-titled OKF \
-concept document (group related facts; write clearly per CLAUDE.md). Dedupe — including \
-PARAPHRASES of facts already curated.
+concept document, ONE FACT PER FILE. Merge only true duplicates/paraphrases of the SAME \
+fact ("Frontend is Next.js" + "the web-app uses Next.js 14" -> one file, the more \
+specific). Distinct facts stay in separate files — express relatedness with cross-links, \
+never by combining facts into one document.
 2. If a raw fact CONTRADICTS a fact already in curated/, do NOT overwrite the curated \
 fact. File a structured contradiction record (below) for a human to resolve; the existing \
 curated fact stays as-is. FIRST check contradictions/ for an existing OPEN record on the \
-same target — if one exists, do NOT create a duplicate.
+same target — if one exists, fold this claim INTO that record (append another \
+**Conflicting claim** line and add to its frontmatter sources) instead of creating a \
+second file.
 
 A contradiction record is contradictions/<slug>.md (slug = the disputed concept), e.g.:
 ---

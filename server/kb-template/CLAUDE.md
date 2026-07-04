@@ -111,14 +111,14 @@ index alone, or regenerate it for a correct local view; the box is authoritative
 ## How the secretary curates (each pass)
 
 1. **Promote** raw facts into curated OKF concept documents (well-titled, correct `type`,
-   a one-line `description`), grouping related facts. Then the raw file moves to `_superseded/`.
+   a one-line `description`), one fact per file — related facts are cross-linked, never merged into one document. Then the raw file moves to `_superseded/`.
 2. **Dedupe**, including paraphrases — "Frontend is Next.js" and "the web-app uses
    Next.js 14" are the same fact; merge to the more specific one.
 3. **Cross-link** related concepts per the rules above.
 4. **Contradictions → the queue.** If a newer fact disagrees with an existing curated
    fact, file a structured record in `contradictions/<slug>.md` (`status: open`,
    `target:` the disputed concept, both sides) — first check for an existing open record
-   on that target so you don't duplicate. Do not overwrite the curated fact. **Human
+   on that target so you don't duplicate (fold a repeat claim into the existing open record instead). Do not overwrite the curated fact. **Human
    always wins:** a human-edited curated fact is authoritative; a contradicting machine
    fact is queued, never applied over it. When a human edits a disputed concept, the
    record is closed automatically (moved to `contradictions/resolved/`).

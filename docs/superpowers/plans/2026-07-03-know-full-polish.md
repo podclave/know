@@ -359,7 +359,7 @@ Two contradictory/fragile instructions to the cheap model, fixed at the source. 
 - Consumes: nothing.
 - Produces: prompt/methodology text later tasks build on. No code interface.
 
-- [ ] **Step 1: Edit CURATION_PROMPT**
+- [x] **Step 1: Edit CURATION_PROMPT**
 
 In `server/gateway/secretary.py`, task item 1, replace:
 
@@ -387,11 +387,11 @@ same target — if one exists, fold this claim INTO that record (append another 
 **Conflicting claim** line and add to its frontmatter sources) instead of creating a \
 second file.`
 
-- [ ] **Step 2: Edit the KB methodology template**
+- [x] **Step 2: Edit the KB methodology template**
 
 In `server/kb-template/CLAUDE.md`, "How the secretary curates" step 1, replace `grouping related facts` with `one fact per file — related facts are cross-linked, never merged into one document`. In step 4, after `so you don't duplicate` add: `(fold a repeat claim into the existing open record instead)`.
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run:
 ```bash
@@ -400,7 +400,7 @@ cd server/gateway && .venv/bin/python -m pytest -q
 ```
 Expected: both greps hit; tests PASS (prompt text is data to the tests).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add server/gateway/secretary.py server/kb-template/CLAUDE.md
