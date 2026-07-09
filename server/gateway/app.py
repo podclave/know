@@ -145,7 +145,7 @@ async def _curate(reason: str) -> dict:
     # (moved_to_superseded>0) so a fact that can't be represented can't spin a tight loop.
     if (isinstance(result, dict) and result.get("status") == "committed"
             and result.get("raw_remaining", 0) > 0
-            and result.get("moved_to_superseded", 0) > 0
+            and len(result.get("moved_to_superseded") or []) > 0
             and not CURATE["scheduled"]):
         CURATE["scheduled"] = True
         try:
