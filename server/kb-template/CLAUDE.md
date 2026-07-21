@@ -53,6 +53,10 @@ edit is silently overwritten on the next pass.
   (`status`/`target`/sides) per OPEN conflict. The secretary never auto-picks a winner;
   it files a record and recall flags it. Resolved records move to
   `_contradictions/resolved/`.
+- `_sources/` — archived raw source documents (meeting transcripts, PRDs, ADRs), written
+  by `know file`. Not concepts and never curated; kept for provenance (a fact's `source:`
+  can point at one) and made searchable as a below-the-fold fallback beneath the curated
+  facts.
 
 Any directory starting with `_` is internal machinery, not a place for concepts.
 `README.md`, `index.md` (and the pass log `log.md`) are reserved filenames at the repo
