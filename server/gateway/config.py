@@ -7,8 +7,11 @@ GUARD_ENV = "KNOW_AGENT"  # recursion guard, set on server-side agent runs
 KB_REPO = Path(os.environ.get("KNOW_KB_REPO", "/root/know-kb"))
 SOCKET_PATH = Path(os.environ.get("KNOW_SOCKET", "/run/know/know.sock"))
 INDEX_DB = Path(os.environ.get("KNOW_INDEX_DB", str(KB_REPO / ".git" / "know" / "index.db")))
-NAME = os.environ.get("KNOW_NAME", "know") or "know"
+NAME = os.environ.get("KNOW_NAME", "know").strip() or "know"
 
+# The two reserved bot identities: the bot/human classifier trusts ONLY these
+# exact emails (spec §7.2). Committed per-invocation via `git -c user.email=…`,
+# never a clonable gitconfig — a human commit is anything NOT in BOT_EMAILS.
 CAPTURE_IDENTITY = ("know-capture", "capture@know.local")
 SECRETARY_IDENTITY = ("know-secretary", "secretary@know.local")
 BOT_EMAILS = {CAPTURE_IDENTITY[1], SECRETARY_IDENTITY[1]}
