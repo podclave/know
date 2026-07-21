@@ -32,7 +32,7 @@ def is_concept(path: Path, repo: Path) -> bool:
     if path.name in RESERVED or path.suffix != ".md":
         return False
     rel = path.relative_to(repo)
-    return not any(part.startswith((".", "_")) for part in rel.parts)
+    return not any(part.startswith((".", "_")) for part in rel.parts[:-1])
 
 
 def concept_files(repo: Path) -> list[Path]:
