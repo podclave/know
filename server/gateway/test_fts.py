@@ -43,6 +43,17 @@ def test_search_with_embedded_quote_does_not_crash(tmp_path):
     hits = idx.search('payments"')      # stray quote must not blank a valid word
     assert hits and hits[0]["path"] == "runbooks/retry.md"
 
+def test_search_or_semantics_tolerates_a_missing_term(tmp_path):
+    repo = tmp_path
+    _concept(repo, "decisions", "enc.md", "Decision", "Itin planner API encryption at rest",
+             "The itin-planner-api encrypts email at rest with a deterministic scheme.")
+    _concept(repo, "reference", "colors.md", "Reference", "Brand colors", "the palette lives here")
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    # "itinerary" is NOT in the doc (it says "itin"), but planner+encryption are — OR still finds it
+    hits = idx.search("itinerary planner encryption")
+    assert hits and hits[0]["path"] == "decisions/enc.md"
+
+
 def test_search_empty_query_returns_empty(tmp_path):
     idx = fts.FtsIndex(tmp_path / "index.db"); idx.rebuild(tmp_path)
     assert idx.search("") == []
