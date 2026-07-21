@@ -66,8 +66,9 @@ class Handlers:
         return {"records": secretary.contradiction_records(self.repo)}
 
     def resolve(self, ident, decision, correction=None, note=None, user="anonymous") -> dict:
-        return secretary.resolve_contradiction(self.repo, ident, decision,
-                                               text=correction, note=note, actor=user)
+        with self._write_lock:
+            return secretary.resolve_contradiction(self.repo, ident, decision,
+                                                    text=correction, note=note, actor=user)
 
     def _trigger_curation(self) -> None:
         if os.environ.get("KNOW_NO_SYSTEMD") == "1":

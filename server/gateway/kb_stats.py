@@ -1,4 +1,4 @@
-"""Deterministic KB inventory — cheap counts for healthz/wake/recall observables."""
+"""Deterministic KB inventory — cheap counts feeding the daemon's search honesty signals."""
 from pathlib import Path
 import layout
 

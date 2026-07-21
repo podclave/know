@@ -695,8 +695,9 @@ def _run_pass_locked(repo, model, timeout, agent) -> dict:
     # `secretary:`-tagged commit (never rm; human edits protected). A hard cap that BAILS
     # a too-large pass would permanently wedge a large backlog (e.g. a bulk ingest):
     # the pass would reset, re-read the same raw/, and bail again forever. Convergence
-    # over wedging — a big backlog just drains over successive passes (see the
-    # raw_remaining self-retrigger in app._curate).
+    # over wedging — a big backlog just drains over successive passes (drained by the
+    # secretary timer plus the daemon's per-save `systemctl start` trigger, see
+    # Handlers._trigger_curation in handlers.py).
 
     # 2. perform the raw->superseded moves (the only raw mutation; never rm)
     moved = _move_to_superseded(repo, raw_map, to_move)

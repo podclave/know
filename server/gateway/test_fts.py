@@ -47,3 +47,15 @@ def test_search_empty_query_returns_empty(tmp_path):
     idx = fts.FtsIndex(tmp_path / "index.db"); idx.rebuild(tmp_path)
     assert idx.search("") == []
     assert idx.search("   ") == []
+
+def test_rebuild_includes_inbox_facts(tmp_path):
+    repo = tmp_path
+    (repo / "_inbox").mkdir()
+    (repo / "_inbox" / "raw-ab.md").write_text(
+        store.render_md({"type": "Fact", "title": "Fresh capture"}, "A just-saved uncurated fact."))
+    (repo / "runbooks").mkdir()
+    (repo / "runbooks" / "r.md").write_text(
+        store.render_md({"type": "Runbook", "title": "Curated runbook"}, "curated body"))
+    idx = fts.FtsIndex(repo / "index.db")
+    assert idx.rebuild(repo) == 2                     # both inbox + curated indexed
+    assert idx.search("just-saved uncurated")[0]["path"] == "_inbox/raw-ab.md"

@@ -12,8 +12,8 @@ Layout (see layout.py for the source of truth):
   _contradictions/...             open + resolved contradiction notes
   CLAUDE.md                       the curation methodology (read by the secretary agent)
 
-Methods are sync (git is blocking); the FastAPI handler runs them off the event
-loop via asyncio.to_thread.
+Methods are sync (git is blocking); called by the keyless socket daemon's
+Handlers (handlers.py).
 """
 import os
 import re

@@ -31,7 +31,11 @@ class FtsIndex:
         con = self._conn()
         try:
             con.execute("DELETE FROM concepts;")
-            rows = [self._row(repo, p) for p in layout.concept_files(repo)]
+            paths = list(layout.concept_files(repo))
+            inbox = Path(repo) / layout.INBOX
+            if inbox.is_dir():
+                paths += sorted(inbox.glob("*.md"))
+            rows = [self._row(repo, p) for p in paths]
             con.executemany("INSERT INTO concepts(path,title,type,tags,body) VALUES (?,?,?,?,?);", rows)
             con.commit()
             return len(rows)
