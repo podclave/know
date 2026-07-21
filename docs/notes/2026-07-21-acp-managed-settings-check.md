@@ -157,18 +157,21 @@ search x` runs without a permission prompt.** That live test cannot be performed
 this environment (this is a worktree agent, not a Lab chat session), and per the task's
 honesty requirement it is not fabricated here.
 
-**MANUAL CONFIRMATION PENDING** — the box operator (or whoever runs the `know` installer
-on a real Lab box) should, after running `install-know.sh`:
+**CONFIRMED — 2026-07-21, live Lab ACP session (Claude Code 2.1.207 on a Podclave Labs
+box).** In a real chat session on an installed box, the `know` skill was discovered and
+launched ("Launching skill: know") and the agent ran `know search encryption` via its
+Bash tool **to Completed with no permission prompt** (Agent Activity panel: Completed 4,
+Failed 0), then read the returned type-dir hit files (`cat /root/<name>-kb/gotchas/…`,
+`.../decisions/…`) and synthesized — i.e. the full skill → allowlisted `know search` →
+session-agent-synthesis loop works end to end. The `managed-settings.d/` allowlist is
+honored by the ACP adapter as the analysis above predicted; no fallback was needed.
 
-1. Open a Lab chat session on that box.
+Original pending procedure (kept for reference / re-verification on other boxes):
+
+1. Open a Lab chat session on that box (started *after* `install-know.sh` ran).
 2. Run `know search <anything>` (or any `know` subcommand).
-3. Confirm no "Allow Bash(...)?" permission prompt appears (a first-ever call may still
-   show one transient prompt while the session's settings watcher picks up the new
-   fragment file if the fragment was written *after* the session started — the clean test
-   is a **session started after** the installer has run).
-4. Record the result (Claude Code version reported by `claude --version` on that box,
-   `claude-agent-acp --version`, and pass/fail) as a follow-up note or comment on the PR
-   that ships this refactor.
+3. Confirm no "Allow Bash(...)?" permission prompt appears.
+4. Record the Claude Code / `claude-agent-acp` versions and pass/fail.
 
 If that live check comes back negative despite the static evidence above (e.g. a Lab-model
 difference not visible from this box, or a session-home settings override that shadows
