@@ -142,8 +142,14 @@ Folding a pile of docs into the bundle:
 - **Cross-link as you go** (rules above). The box won't add links *into* your files on
   the pass right after you push — they're yours, protected — so the graph is only as
   connected as you make it.
-- **Keep the source docs out of the repo.** Gitignore or delete your scratch folder;
-  only the extracted facts belong in the bundle.
+- **Archive the source, don't delete it.** On the box, `know file` stores the original
+  (a meeting transcript, PRD, or ADR) under `_sources/` and returns its path; give each
+  fact you extract a `source:` link back to that path, so provenance is traceable and the
+  raw source stays searchable as a fallback. Off-box (a remote clone has no daemon),
+  archive by hand: write `_sources/<kind>-<source>-<id>.md` with `type: Source`
+  frontmatter and commit it yourself; the box reindexes it on the next pass. Re-filing the
+  same source overwrites its doc in place, but re-extracted facts re-enter the inbox and
+  rely on the secretary's dedupe to collapse — the same guarantee `save` always had.
 - **Commit as yourself — never as a bot identity.** Human authorship is exactly what
   makes your work authoritative; the box never clobbers a human-authored fact. Because
   git author is how the secretary tells human commits from its own, **human commits are
