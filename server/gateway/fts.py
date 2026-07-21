@@ -62,7 +62,8 @@ class FtsIndex:
         disputed = disputed or set()
         con = self._conn()
         try:
-            match = " ".join(f'"{tok}"' for tok in query.split() if tok)
+            tokens = [t.replace('"', '') for t in query.split()]
+            match = " ".join(f'"{t}"' for t in tokens if t)
             if not match:
                 return []
             cur = con.execute(
