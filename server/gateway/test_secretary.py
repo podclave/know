@@ -7,6 +7,7 @@ import subprocess
 import pytest
 
 import config
+import layout
 import secretary
 from store import GitStore, parse_md
 
@@ -18,7 +19,7 @@ def repo(tmp_path):
     s = GitStore(tmp_path / "kb")
     s.ensure_layout()
     (s.repo / "CLAUDE.md").write_text("# methodology\n- model: test\n")
-    # seed curated/index.md via the same generator the pass uses, so an empty pass
+    # seed README.md/index.md via the same generator the pass uses, so an empty pass
     # regenerates identical content (stays a true noop)
     secretary.generate_index(s.repo)
     subprocess.run(["git", "-C", str(s.repo), "add", "-A"], check=True)
@@ -29,12 +30,13 @@ def repo(tmp_path):
 
 
 def _raw_ids(s):
-    return [parse_md(f.read_text())[0]["id"] for f in sorted((s.repo / "raw").glob("*.md"))]
+    return [parse_md(f.read_text())[0]["id"]
+            for f in sorted((s.repo / layout.INBOX).glob("*.md"))]
 
 
 def concepts(repo):
-    """Curated concept files, excluding the reserved OKF index.md."""
-    return [f for f in sorted((repo / "curated").glob("*.md")) if f.name != "index.md"]
+    """Curated concept files across the type-dirs (excludes reserved README/index/log)."""
+    return layout.concept_files(repo)
 
 
 def human_commit(repo, relpath, content, msg="human edit"):
@@ -58,60 +60,61 @@ def test_promotes_raw_moves_to_superseded_commits_as_secretary(repo):
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "curated").mkdir(exist_ok=True)
-        (r / "curated" / "infra.md").write_text(
+        (r / "architecture").mkdir(exist_ok=True)
+        (r / "architecture" / "infra.md").write_text(
             "---\ntype: Architecture\ntitle: Infra\ndescription: core infra\n---\n"
             "Gateway: Kong:8000. DB: Postgres 16.\n")
         return {"incorporated_raw_ids": ids, "contradictions_queued": 0, "summary": "folded infra"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
-    assert (repo.repo / "curated" / "infra.md").exists()
-    # raw facts moved to _superseded/, none deleted
+    assert (repo.repo / "architecture" / "infra.md").exists()
+    # inbox facts moved to _superseded/, none deleted
     assert len(list((repo.repo / "_superseded").glob("*.md"))) == 2
-    assert not list((repo.repo / "raw").glob("*.md"))
+    assert not list((repo.repo / layout.INBOX).glob("*.md"))
     assert log_authors(repo.repo)[0] == config.SECRETARY_IDENTITY[1]
-    # OKF: index.md regenerated and lists the concept
-    assert "Infra" in (repo.repo / "curated" / "index.md").read_text()
+    # OKF: maps regenerated and list the concept
+    assert "Infra" in (repo.repo / "index.md").read_text()
+    assert "Infra" in (repo.repo / "README.md").read_text()
 
 
 # --- never rm: agent deleting a raw file is reverted --------------------------
 def test_never_rm_agent_deletion_of_raw_is_reverted(repo):
     repo.save("Fact one", "body one", attribution="alice")
     [fid] = _raw_ids(repo)
-    raw_file = next((repo.repo / "raw").glob("*.md"))
+    raw_file = next((repo.repo / layout.INBOX).glob("*.md"))
 
     def fake_agent(r, model, prompt, timeout):
-        raw_file.unlink()  # forbidden: delete a raw fact
-        (r / "curated" / "x.md").write_text("# x\nbody one\n")
-        return {"incorporated_raw_ids": [], "summary": "tried to delete raw"}
+        raw_file.unlink()  # forbidden: delete an inbox fact
+        (r / "reference" / "x.md").write_text("# x\nbody one\n")
+        return {"incorporated_raw_ids": [], "summary": "tried to delete inbox fact"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
-    # the raw fact must still exist (restored), nothing rm'd
+    # the inbox fact must still exist (restored), nothing rm'd
     assert raw_file.exists()
     assert "body one" in raw_file.read_text()
-    assert res["status"] == "committed"  # the curated/x.md write is allowed
+    assert res["status"] == "committed"  # the reference/x.md write is allowed
 
 
 # --- human wins: protected file edits are reverted ---------------------------
 def test_human_edited_curated_file_survives_pass(repo):
     repo.save("raw fact", "raw body", attribution="alice")
     ids = _raw_ids(repo)
-    # a human authors a curated fact
-    human_commit(repo.repo, "curated/owned.md", "# Owned by human\nThe authoritative value is 42.\n")
+    # a human authors a curated concept in its type-dir
+    human_commit(repo.repo, "decisions/owned.md", "# Owned by human\nThe authoritative value is 42.\n")
 
     def fake_agent(r, model, prompt, timeout):
         # agent tries to clobber the human's curated fact AND make a legit change
-        (r / "curated" / "owned.md").write_text("# Clobbered\nThe value is 9999.\n")
-        (r / "curated" / "new.md").write_text("# New\nraw body\n")
+        (r / "decisions" / "owned.md").write_text("# Clobbered\nThe value is 9999.\n")
+        (r / "reference" / "new.md").write_text("# New\nraw body\n")
         return {"incorporated_raw_ids": ids, "summary": "tried to clobber"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     # human content intact, clobber reverted
-    assert "authoritative value is 42" in (repo.repo / "curated" / "owned.md").read_text()
-    assert "9999" not in (repo.repo / "curated" / "owned.md").read_text()
+    assert "authoritative value is 42" in (repo.repo / "decisions" / "owned.md").read_text()
+    assert "9999" not in (repo.repo / "decisions" / "owned.md").read_text()
     # the legit new file still went in
-    assert (repo.repo / "curated" / "new.md").exists()
+    assert (repo.repo / "reference" / "new.md").exists()
     assert res["status"] == "committed"
 
 
@@ -124,7 +127,7 @@ def test_large_pass_commits_no_blast_cap(repo):
 
     def fake_agent(r, model, prompt, timeout):
         for i in range(30):  # well past the old cap of 25
-            (r / "curated" / f"f{i}.md").write_text(
+            (r / "reference" / f"f{i}.md").write_text(
                 f"---\ntype: Fact\ntitle: Fact number {i}\n---\nFact body {i}.\n")
         return {"incorporated_raw_ids": [], "summary": "large pass"}
 
@@ -142,47 +145,47 @@ def _sec_commit(repo, msg="secretary: prior"):
 
 # --- contradiction queue: a conflict becomes a structured open record --------
 def test_contradiction_filed_as_structured_record_not_overwriting(repo):
-    human_commit(repo.repo, "curated/database.md",
+    human_commit(repo.repo, "decisions/database.md",
                  "---\ntype: Decision\ntitle: Database\n---\nWe use PostgreSQL 16.\n")
     repo.save("Database is MySQL now", "The DB was migrated to MySQL 8", attribution="alice")
     [rid] = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "contradictions").mkdir(exist_ok=True)
-        (r / "contradictions" / "database.md").write_text(
-            "---\ntype: Contradiction\nstatus: open\ntarget: database.md\n---\n"
+        (r / "_contradictions").mkdir(exist_ok=True)
+        (r / "_contradictions" / "database.md").write_text(
+            "---\ntype: Contradiction\nstatus: open\ntarget: decisions/database.md\n---\n"
             "Curated: PostgreSQL 16. Conflicting (alice): MySQL 8 migration.\n")
         return {"queued_raw_ids": [rid], "contradictions_queued": 1, "summary": "queued db conflict"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
-    assert "PostgreSQL 16" in (repo.repo / "curated" / "database.md").read_text()  # human untouched
-    assert (repo.repo / "contradictions" / "database.md").exists()
+    assert "PostgreSQL 16" in (repo.repo / "decisions" / "database.md").read_text()  # human untouched
+    assert (repo.repo / "_contradictions" / "database.md").exists()
     assert res["contradictions"]["open"] == 1
-    # the conflicting raw fact left the backlog (now captured in the record)
-    assert not list((repo.repo / "raw").glob("*.md"))
+    # the conflicting inbox fact left the backlog (now captured in the record)
+    assert not list((repo.repo / layout.INBOX).glob("*.md"))
 
 
 # --- dequeue: a human edit to the disputed concept closes a PRE-EXISTING record ----
 def test_human_edit_closes_open_contradiction(repo):
     # pre-existing curated fact + an open contradiction targeting it (a prior pass)
-    (repo.repo / "curated" / "database.md").write_text(
+    (repo.repo / "decisions" / "database.md").write_text(
         "---\ntype: Decision\ntitle: Database\n---\nPostgreSQL 16.\n")
-    (repo.repo / "contradictions" / "database.md").write_text(
-        "---\ntype: Contradiction\nstatus: open\ntarget: database.md\n---\nPostgres vs MySQL.\n")
+    (repo.repo / "_contradictions" / "database.md").write_text(
+        "---\ntype: Contradiction\nstatus: open\ntarget: decisions/database.md\n---\nPostgres vs MySQL.\n")
     _sec_commit(repo.repo, "secretary: prior pass with an open contradiction")
     # the human now edits the disputed concept (resolving it their way)
-    human_commit(repo.repo, "curated/database.md",
+    human_commit(repo.repo, "decisions/database.md",
                  "---\ntype: Decision\ntitle: Database\n---\nPostgreSQL 16 — confirmed, no MySQL migration.\n")
 
     def fake_agent(r, model, prompt, timeout):
-        return {"summary": "nothing new in raw"}
+        return {"summary": "nothing new in inbox"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
     assert res["contradictions"]["resolved"] == 1 and res["contradictions"]["open"] == 0
-    assert not (repo.repo / "contradictions" / "database.md").exists()       # moved out of open
-    moved = repo.repo / "contradictions" / "resolved" / "database.md"
+    assert not (repo.repo / "_contradictions" / "database.md").exists()       # moved out of open
+    moved = repo.repo / "_contradictions" / "resolved" / "database.md"
     assert moved.exists() and "resolved" in moved.read_text()
 
 
@@ -192,16 +195,16 @@ def test_concurrent_human_commit_defers(repo):
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "curated" / "c.md").write_text("# c\nb\n")
+        (r / "reference" / "c.md").write_text("# c\nb\n")
         # simulate a human committing WHILE the agent worked (advances HEAD past R)
-        human_commit(r, "curated/human.md", "# human landed mid-pass\n")
+        human_commit(r, "reference/human.md", "# human landed mid-pass\n")
         return {"incorporated_raw_ids": ids, "summary": "should be deferred"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "deferred" and res["reason"] == "concurrent_human_edit"
     # the secretary's own change was rolled back; the human commit stands
-    assert not (repo.repo / "curated" / "c.md").exists()
-    assert (repo.repo / "curated" / "human.md").exists()
+    assert not (repo.repo / "reference" / "c.md").exists()
+    assert (repo.repo / "reference" / "human.md").exists()
     assert log_authors(repo.repo)[0] == HUMAN[1]
 
 
@@ -211,12 +214,12 @@ def test_claimed_incorporation_without_curated_write_does_not_move_raw(repo):
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        # reports incorporation but writes NOTHING to curated/ (a lie / empty pass)
+        # reports incorporation but writes NOTHING to a type-dir (a lie / empty pass)
         return {"incorporated_raw_ids": ids, "summary": "claims but does nothing"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
-    # the raw fact must NOT have vanished into _superseded (nothing was actually curated)
-    assert list((repo.repo / "raw").glob("*.md")), "raw fact was moved without being curated"
+    # the inbox fact must NOT have vanished into _superseded (nothing was actually curated)
+    assert list((repo.repo / layout.INBOX).glob("*.md")), "inbox fact was moved without being curated"
     assert not list((repo.repo / "_superseded").glob("*.md"))
     assert res["status"] == "noop"
 
@@ -228,22 +231,22 @@ def test_fact_captured_during_pass_is_incorporated_and_moved(repo):
     # so the fresh fact leaves raw/ instead of duplicating into raw/ + curated/.
     def fake_agent(r, model, prompt, timeout):
         saved = repo.save("Midpass discovery service", "arrived during the pass", attribution="alice")
-        (r / "curated" / "midpass.md").write_text(
+        (r / "reference" / "midpass.md").write_text(
             "---\ntype: Fact\ntitle: Midpass discovery service\n---\narrived during the pass\n")
         return {"incorporated_raw_ids": [saved["id"]], "summary": "curated a mid-pass fact"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
-    assert not list((repo.repo / "raw").glob("*.md")), "mid-pass fact left duplicated in raw/"
+    assert not list((repo.repo / layout.INBOX).glob("*.md")), "mid-pass fact left duplicated in _inbox/"
     assert len(list((repo.repo / "_superseded").glob("*.md"))) == 1
-    assert (repo.repo / "curated" / "midpass.md").exists()
+    assert (repo.repo / "reference" / "midpass.md").exists()
 
 
 # --- self-heal: an already-curated raw fact is moved out even with no new write ----
 def test_already_curated_raw_fact_is_moved_out(repo):
     saved = repo.save("Kong gateway service", "Kong on port 8000", attribution="a")
     # a prior pass already produced the curated concept (commit it as the secretary)
-    (repo.repo / "curated" / "kong-gateway.md").write_text(
+    (repo.repo / "architecture" / "kong-gateway.md").write_text(
         "---\ntype: Architecture\ntitle: Kong gateway service\n---\nKong runs on port 8000.\n")
     subprocess.run(["git", "-C", str(repo.repo), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(repo.repo), "-c", "user.name=sec",
@@ -256,7 +259,7 @@ def test_already_curated_raw_fact_is_moved_out(repo):
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
-    assert not list((repo.repo / "raw").glob("*.md")), "already-curated fact stayed duplicated in raw/"
+    assert not list((repo.repo / layout.INBOX).glob("*.md")), "already-curated fact stayed duplicated in _inbox/"
     assert len(list((repo.repo / "_superseded").glob("*.md"))) == 1
 
 
@@ -269,7 +272,7 @@ def test_agent_error_is_clean_noop(repo):
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "error"
-    assert list((repo.repo / "raw").glob("*.md"))  # raw untouched
+    assert list((repo.repo / layout.INBOX).glob("*.md"))  # inbox untouched
 
 
 # --- OKF conformance: type is guaranteed even if the agent omits it ----------
@@ -279,35 +282,39 @@ def test_missing_type_is_backfilled_for_conformance(repo):
 
     def fake_agent(r, model, prompt, timeout):
         # agent omits the REQUIRED type field
-        (r / "curated" / "thing.md").write_text(
+        (r / "reference" / "thing.md").write_text(
             "---\ntitle: A thing\ndescription: x\n---\nbody\n")
         return {"incorporated_raw_ids": ids, "summary": "no type"}
 
     res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
     assert res["status"] == "committed"
-    meta, _ = parse_md((repo.repo / "curated" / "thing.md").read_text())
+    meta, _ = parse_md((repo.repo / "reference" / "thing.md").read_text())
     assert meta.get("type")  # backfilled -> bundle conforms
     assert res["okf"]["type_backfilled"] == 1
 
 
-# --- OKF index.md generated, grouped by type ---------------------------------
+# --- OKF maps generated, grouped by type-dir ---------------------------------
 def test_index_generated_grouped_by_type(repo):
     repo.save("a", "x", attribution="u")
     repo.save("b", "y", attribution="u")
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "curated" / "gw.md").write_text(
+        (r / "architecture" / "gw.md").write_text(
             "---\ntype: Architecture\ntitle: Gateway\ndescription: the gw\n---\nKong\n")
-        (r / "curated" / "db-choice.md").write_text(
+        (r / "decisions" / "db-choice.md").write_text(
             "---\ntype: Decision\ntitle: DB choice\ndescription: postgres\n---\nPostgres\n")
         return {"incorporated_raw_ids": ids, "summary": "two concepts"}
 
     secretary.run_pass(repo.repo, model="test", agent=fake_agent)
-    idx = (repo.repo / "curated" / "index.md").read_text()
+    idx = (repo.repo / "index.md").read_text()
     assert 'okf_version: "0.1"' in idx
-    assert "## Architecture" in idx and "## Decision" in idx
-    assert "[Gateway](gw.md)" in idx and "[DB choice](db-choice.md)" in idx
+    assert "generated by know secretary" in idx
+    assert "## architecture" in idx and "## decisions" in idx
+    # file-relative links into the type-dirs
+    assert "[Gateway](architecture/gw.md)" in idx and "[DB choice](decisions/db-choice.md)" in idx
+    # README carries the identical map
+    assert (repo.repo / "README.md").read_text() == idx
 
 
 # --- OKF cross-links: valid links pass, broken links are reported ------------
@@ -316,12 +323,13 @@ def test_cross_links_validated(repo):
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        # gw links to db (valid sibling) and to a nonexistent concept + an absolute link
-        (r / "curated" / "gw.md").write_text(
+        # gw links to db (valid sibling in the same type-dir) and to a nonexistent
+        # concept + an absolute link
+        (r / "architecture" / "gw.md").write_text(
             "---\ntype: Architecture\ntitle: Gateway\n---\n"
             "Fronts the [database](db.md). Also see [ghost](ghost.md) and "
             "[bad](/abs.md).\n")
-        (r / "curated" / "db.md").write_text(
+        (r / "architecture" / "db.md").write_text(
             "---\ntype: Architecture\ntitle: DB\n---\nPostgres.\n")
         return {"incorporated_raw_ids": ids, "summary": "linked"}
 
@@ -332,6 +340,44 @@ def test_cross_links_validated(repo):
     assert res["okf"]["broken_links"] == 2
     assert any("ghost.md" in b for b in res["broken_links"])
     assert any("/abs.md" in b for b in res["broken_links"])
+
+
+# --- OKF maps: README.md + index.md are the two bundle-root maps -------------
+def test_generate_maps_writes_readme_and_index(tmp_path):
+    import secretary, store
+    s = store.GitStore(tmp_path); s.ensure_layout()
+    (tmp_path / "decisions" / "d.md").write_text(store.render_md(
+        {"type": "Decision", "title": "Use systemd timers"}, "body"))
+    secretary.generate_index(tmp_path)
+    readme = (tmp_path / "README.md").read_text()
+    index = (tmp_path / "index.md").read_text()
+    assert "Use systemd timers" in readme and "Use systemd timers" in index
+    assert "decisions/d.md" in readme  # file-relative link into the type-dir
+
+
+def test_readme_index_not_treated_as_concepts(tmp_path):
+    secretary_files = layout.concept_files(tmp_path)
+    assert all(p.name not in {"README.md", "index.md"} for p in secretary_files)
+
+
+# --- placement + whitelist: a type-dir write is kept, an _inbox write reverted ----
+def test_type_dir_write_kept_inbox_write_reverted(repo):
+    repo.save("f", "important body", attribution="a")
+    ids = _raw_ids(repo)
+
+    def fake_agent(r, model, prompt, timeout):
+        # a legitimate concept placed into its type-dir (allowed)
+        (r / "decisions" / "keep.md").write_text(
+            "---\ntype: Decision\ntitle: Keep me\n---\nA real decision.\n")
+        # forbidden: writing into the append-only _inbox is reverted by the whitelist
+        (r / layout.INBOX / "sneak.md").write_text(
+            "---\ntype: Fact\ntitle: Sneak\n---\nshould be reverted\n")
+        return {"incorporated_raw_ids": ids, "summary": "placed a decision"}
+
+    res = secretary.run_pass(repo.repo, model="test", agent=fake_agent)
+    assert res["status"] == "committed"
+    assert (repo.repo / "decisions" / "keep.md").exists()          # type-dir write kept
+    assert not (repo.repo / layout.INBOX / "sneak.md").exists()    # _inbox write reverted
 
 
 # --- AgentResult -> manifest mapping (no SDK call; pure) ---------------------
@@ -368,10 +414,10 @@ def test_result_to_manifest_no_structured_no_salvage_is_empty_with_cost():
 def _open_contradiction(repo, curated_body="PostgreSQL 16.", sources="[dave]"):
     """Seed a curated fact + an open contradiction targeting it, committed as a prior
     (bot) pass — the starting state a `resolve` call acts on."""
-    (repo.repo / "curated" / "database.md").write_text(
+    (repo.repo / "decisions" / "database.md").write_text(
         f"---\ntype: Decision\ntitle: Database\n---\n{curated_body}\n")
-    (repo.repo / "contradictions" / "database.md").write_text(
-        "---\ntype: Contradiction\nstatus: open\ntarget: database.md\n"
+    (repo.repo / "_contradictions" / "database.md").write_text(
+        "---\ntype: Contradiction\nstatus: open\ntarget: decisions/database.md\n"
         f"sources: {sources}\n---\nPostgres vs MySQL dispute.\n")
     _sec_commit(repo.repo, "secretary: prior pass with an open contradiction")
 
@@ -382,9 +428,9 @@ def test_resolve_keep_archives_record_and_leaves_curated(repo):
                                           actor="pat", note="migration was cancelled")
     assert res["status"] == "resolved" and res["decision"] == "keep"
     assert res["curated_updated"] is False
-    assert "PostgreSQL 16" in (repo.repo / "curated" / "database.md").read_text()
-    assert not (repo.repo / "contradictions" / "database.md").exists()  # out of open
-    moved = repo.repo / "contradictions" / "resolved" / "database.md"
+    assert "PostgreSQL 16" in (repo.repo / "decisions" / "database.md").read_text()
+    assert not (repo.repo / "_contradictions" / "database.md").exists()  # out of open
+    moved = repo.repo / "_contradictions" / "resolved" / "database.md"
     assert moved.exists()
     meta, _ = parse_md(moved.read_text())
     assert meta["status"] == "resolved" and meta["resolved_by"] == "pat"
@@ -399,12 +445,12 @@ def test_resolve_replace_updates_curated_preserving_frontmatter(repo):
         repo.repo, "database", "replace",
         text="Primary DB is MySQL 8 (migrated, DBA-approved).", actor="dave")
     assert res["status"] == "resolved" and res["curated_updated"] is True
-    cur = (repo.repo / "curated" / "database.md").read_text()
+    cur = (repo.repo / "decisions" / "database.md").read_text()
     assert "MySQL 8" in cur and "PostgreSQL 16" not in cur
     meta, _ = parse_md(cur)
     assert meta["type"] == "Decision" and meta["title"] == "Database"  # OKF fm preserved
-    assert "[Database](database.md)" in (repo.repo / "curated" / "index.md").read_text()
-    assert (repo.repo / "contradictions" / "resolved" / "database.md").exists()
+    assert "[Database](decisions/database.md)" in (repo.repo / "index.md").read_text()
+    assert (repo.repo / "_contradictions" / "resolved" / "database.md").exists()
     assert log_authors(repo.repo)[0] not in config.BOT_EMAILS
 
 
@@ -416,12 +462,12 @@ def test_resolved_replace_survives_a_later_pass(repo):
                                     text="MySQL 8 is the primary database.", actor="dave")
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "curated" / "database.md").write_text(
+        (r / "decisions" / "database.md").write_text(
             "---\ntype: Decision\ntitle: Database\n---\nPostgreSQL 16 again.\n")
         return {"summary": "tried to revert the resolved fact"}
 
     secretary.run_pass(repo.repo, model="test", agent=fake_agent)
-    cur = (repo.repo / "curated" / "database.md").read_text()
+    cur = (repo.repo / "decisions" / "database.md").read_text()
     assert "MySQL 8" in cur and "PostgreSQL 16 again" not in cur
 
 
@@ -436,7 +482,7 @@ def test_resolve_is_mutually_exclusive_with_a_pass(repo):
         fcntl.flock(lock, fcntl.LOCK_UN)
         lock.close()
     assert res["status"] == "busy"
-    assert (repo.repo / "contradictions" / "database.md").exists()  # untouched
+    assert (repo.repo / "_contradictions" / "database.md").exists()  # untouched
 
 
 def test_resolve_unknown_id_raises(repo):
@@ -453,12 +499,12 @@ def test_resolve_rejects_bad_decision_and_replace_without_text(repo):
 
 def test_contradiction_records_lists_only_open(repo):
     _open_contradiction(repo)
-    (repo.repo / "contradictions" / "resolved").mkdir(parents=True, exist_ok=True)
-    (repo.repo / "contradictions" / "resolved" / "old.md").write_text(
+    (repo.repo / "_contradictions" / "resolved").mkdir(parents=True, exist_ok=True)
+    (repo.repo / "_contradictions" / "resolved" / "old.md").write_text(
         "---\ntype: Contradiction\nstatus: resolved\ntarget: old.md\n---\nclosed.\n")
     recs = secretary.contradiction_records(repo.repo)
     assert len(recs) == 1
-    assert recs[0]["id"] == "database.md" and recs[0]["target"] == "database.md"
+    assert recs[0]["id"] == "database.md" and recs[0]["target"] == "decisions/database.md"
     assert recs[0]["sources"] == ["dave"] and "MySQL" in recs[0]["body"]
 
 
@@ -467,7 +513,7 @@ def test_run_pass_threads_cost_into_result_and_note(repo):
     ids = _raw_ids(repo)
 
     def fake_agent(r, model, prompt, timeout):
-        (r / "curated" / "x.md").write_text("---\ntype: Fact\ntitle: X\n---\nbody\n")
+        (r / "reference" / "x.md").write_text("---\ntype: Fact\ntitle: X\n---\nbody\n")
         return {"incorporated_raw_ids": ids, "summary": "with cost",
                 "_cost_usd": 0.0042, "_tokens": {"in": 50, "out": 10}}
 

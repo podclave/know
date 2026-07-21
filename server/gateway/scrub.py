@@ -6,9 +6,8 @@ the LLM "no secrets" instruction the secretary/capture prompts carry.
 Specific patterns first, broad ones last.
 
 The install copies only server/gateway/*.py to ~/know-gateway — this module
-must not depend on client-plugin/ or any path outside the deploy dir.
-client-plugin/scrub.py mirrors these patterns for the capture hook; test_scrub.py
-enforces parity.
+must not depend on any path outside the deploy dir. The gateway is the only
+copy of these patterns (client-plugin/ has been removed).
 """
 import re
 

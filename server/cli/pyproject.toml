@@ -1,0 +1,9 @@
+[project]
+name = "know-cli"
+version = "0.1.0"
+description = "know on-box CLI"
+requires-python = ">=3.11"
+
+[tool.shiv]
+console_script = "know"
+entry_point = "know_cli:main"
