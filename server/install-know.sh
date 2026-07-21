@@ -125,9 +125,14 @@ _remote_writable() {          # prove push access without touching real refs
   return 0
 }
 
-_pin_identity() {             # repo-local commit identity = the bot, NEVER a synced global
-  git -C "$KB_REPO" config user.name  "know-capture"
-  git -C "$KB_REPO" config user.email "capture@know.local"
+_clear_identity() {           # ensure NO repo-local identity: the store/secretary/seed all
+  # commit with a per-invocation `-c user.email=…`, so the repo needs no pinned identity —
+  # and a pinned bot identity would make a teammate's DIRECT `git commit` on the shared box
+  # author as the bot, so the secretary would treat their hand-edit as a machine fact and not
+  # protect it (breaking human-wins). Clearing it lets direct commits carry the committer's
+  # real (non-bot) identity. Idempotent — a re-run also un-pins an already-pinned repo.
+  git -C "$KB_REPO" config --unset-all user.name  2>/dev/null || true
+  git -C "$KB_REPO" config --unset-all user.email 2>/dev/null || true
 }
 
 # Create the dir-per-type skeleton (architecture/ conventions/ decisions/ gotchas/
@@ -214,7 +219,7 @@ _guided_deploy_key() {
 _seed_kb() {                  # fresh KB skeleton (dir-per-type OKF bundle) + first commit
   mkdir -p "$KB_REPO"
   git -C "$KB_REPO" init -q -b main 2>/dev/null || git -C "$KB_REPO" init -q
-  _pin_identity
+  _clear_identity
   _ensure_layout
   _generate_maps
   cp "$HERE/kb-template/CLAUDE.md" "$KB_REPO/CLAUDE.md"
@@ -226,7 +231,7 @@ _seed_kb() {                  # fresh KB skeleton (dir-per-type OKF bundle) + fi
 setup_kb() {
   if [ -d "$KB_REPO/.git" ]; then
     log "KB repo exists at $KB_REPO — reusing"
-    _pin_identity
+    _clear_identity
     _ensure_layout   # self-heal: adds any type-dirs the repo predates
     if [ "$REMOTE_MODE" = remote ]; then
       _wire_mirror
@@ -246,7 +251,7 @@ setup_kb() {
     [ -d "$KB_REPO/.git" ] || die "clone (restore) produced no repo at $KB_REPO"
     git -C "$KB_REPO" remote | grep -qx origin && git -C "$KB_REPO" remote rename origin mirror || true
     git -C "$KB_REPO" remote | grep -qx mirror || git -C "$KB_REPO" remote add mirror "$REMOTE_URL"
-    _pin_identity
+    _clear_identity
     _ensure_layout
     ok "restored KB from remote ($(git -C "$KB_REPO" rev-list --count HEAD 2>/dev/null || echo '?') commits)"
   else

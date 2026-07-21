@@ -43,17 +43,17 @@ done
 [ -f "$T/kbA/index.md" ] && ok "seeded index.md" || no "no index.md"
 [ -f "$T/kbA/CLAUDE.md" ] && ok "seeded CLAUDE.md (from kb-template)" || no "no CLAUDE.md"
 
-echo "== identity floor: KB repo local git config is the bot, not a global identity =="
-[ "$(git -C "$T/kbA" config user.name)"  = "know-capture" ]       && ok "local user.name pinned"  || no "user.name not pinned"
-[ "$(git -C "$T/kbA" config user.email)" = "capture@know.local" ] && ok "local user.email pinned" || no "user.email not pinned"
-# A commit with NO -c identity must still be authored by the bot: repo-local config
-# beats the (absent) global one. Empty fake HOME = no global gitconfig to fall back to,
-# so this proves the floor protects the real risk (a path that forgets -c).
-mkdir -p "$T/fakehome"
+echo "== identity: KB repo has NO pinned local identity (so DIRECT human commits stay non-bot) =="
+[ -z "$(git -C "$T/kbA" config --local user.name  2>/dev/null)" ] && ok "no local user.name pinned"  || no "user.name is pinned (would mis-author human edits as the bot)"
+[ -z "$(git -C "$T/kbA" config --local user.email 2>/dev/null)" ] && ok "no local user.email pinned" || no "user.email is pinned"
+# The SEED commit (made with a per-invocation -c) must still be authored by the bot:
+SEED_AUTH="$(git -C "$T/kbA" log -1 --format='%an <%ae>')"
+echo "$SEED_AUTH" | grep -q "capture@know.local" && ok "seed commit is bot-authored ($SEED_AUTH)" || no "seed not bot-authored: $SEED_AUTH"
+# A DIRECT human commit carries the committer's OWN (non-bot) identity — the input to human-wins.
 echo scratch > "$T/kbA/_inbox/floor-probe.md"; git -C "$T/kbA" add -A
-HOME="$T/fakehome" GIT_CONFIG_NOSYSTEM=1 git -C "$T/kbA" commit -q -m "probe"
-AUTH="$(git -C "$T/kbA" log -1 --format='%an <%ae>')"
-echo "$AUTH" | grep -q "capture@know.local" && ok "no-identity commit authored by the bot ($AUTH)" || no "leaked identity: $AUTH"
+git -C "$T/kbA" -c user.name=Alice -c user.email=alice@corp.example commit -q -m "human direct edit"
+HUM_AUTH="$(git -C "$T/kbA" log -1 --format='%ae')"
+[ "$HUM_AUTH" = "alice@corp.example" ] && ok "direct human commit keeps its own identity ($HUM_AUTH)" || no "human identity lost to a repo pin: $HUM_AUTH"
 
 echo "== B: fresh (empty) remote -> seed + push (--remote) =="
 KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbB" bash "$INSTALL" --remote "$REMOTE" >"$T/b.log" 2>&1; rc=$?
@@ -78,7 +78,7 @@ KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbC" bash "$INSTALL" --remote "$REMOTE" >"$T/
 [ -f "$T/kbC/decisions/restore-canary.md" ] && ok "RESTORED the canary fact" || no "canary missing after restore"
 [ "$(git -C "$T/kbC" rev-list --count HEAD 2>/dev/null)" = "$B_COUNT" ] && ok "history matches B ($B_COUNT commits)" || no "history mismatch"
 grep -qi "restoring KB from remote" "$T/c.log" && ok "took the restore path (not seed)" || no "did not log restore"
-[ "$(git -C "$T/kbC" config user.email)" = "capture@know.local" ] && ok "restore pinned the identity floor" || no "restore left identity unpinned"
+[ -z "$(git -C "$T/kbC" config --local user.email 2>/dev/null)" ] && ok "restore left no repo-local identity pin" || no "restore pinned a repo-local identity"
 for d in $TYPE_DIRS _inbox _superseded _contradictions; do
   [ -d "$T/kbC/$d" ] && ok "C: self-healed $d/" || no "C: missing $d/ after restore"
 done
