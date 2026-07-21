@@ -122,3 +122,21 @@ def test_file_op_via_dispatch(tmp_path):
                                "kind": "meeting", "source": "notes", "id": "abc123",
                                "date": "2026-07-20", "user": "alice"})
     assert resp["ok"] and resp["result"]["status"] == "filed"
+
+
+def test_file_does_not_trigger_curation(tmp_path, monkeypatch):
+    h = _h(tmp_path)
+    calls = []
+    monkeypatch.setattr(h, "_trigger_curation", lambda: calls.append(1))
+    h.file("Q3 sync", "billing notes", kind="meeting", source="notes", id="abc123", user="alice")
+    assert calls == []                      # filing a source never curates
+    h.save("A fact", "some body", type="Runbook", tags=None, source=None, user="alice")
+    assert calls == [1]                     # but saving a fact does (sanity)
+
+
+def test_file_empty_body_is_clean_error(tmp_path):
+    import os; os.environ["KNOW_NO_SYSTEMD"] = "1"
+    h = handlers.Handlers(tmp_path); h.store.ensure_layout()
+    resp = daemon.dispatch(h, {"op": "file", "title": "T", "body": "   ", "kind": "doc", "user": "alice"})
+    assert resp["ok"] is False
+    assert "empty" in resp["error"].lower()

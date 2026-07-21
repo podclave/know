@@ -39,8 +39,10 @@ PRD / notes / ADR):
    `know file --kind meeting --source notes --id <id> --title "Q3 billing sync" --date 2026-07-20 --body -`
    (pipe the document to stdin). Pass the meeting tool's own id as `--id` when you have
    one; for a pasted doc omit `--id` and the box derives a stable one from date+title, so
-   re-filing the same doc overwrites rather than duplicating. `know file` returns the
-   archived path under `_sources/`.
+   re-filing the same doc overwrites rather than duplicating. For recurring meetings with a
+   shared title (e.g., weekly syncs), always pass `--date` (or a real `--id`) to ensure each
+   occurrence gets its own entry; omitting both can cause later filings to overwrite earlier ones.
+   `know file` returns the archived path under `_sources/`.
 3. Extract the durable team facts from it and save each with a link back to the source:
    `know save "<the fact>" --type <Decision|…> --source <the returned _sources/… path>`
 4. Tell the teammate what you filed and how many facts you captured.
