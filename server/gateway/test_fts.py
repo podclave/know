@@ -45,12 +45,12 @@ def test_search_with_embedded_quote_does_not_crash(tmp_path):
 
 def test_search_or_semantics_tolerates_a_missing_term(tmp_path):
     repo = tmp_path
-    _concept(repo, "decisions", "enc.md", "Decision", "Widget service API encryption at rest",
-             "The widget-api encrypts email at rest with a deterministic scheme.")
+    _concept(repo, "decisions", "enc.md", "Decision", "Field encryption at rest",
+             "The billing service encrypts one field at rest with a deterministic scheme.")
     _concept(repo, "reference", "colors.md", "Reference", "Brand colors", "the palette lives here")
     idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
-    # "customer" is NOT in the doc (it says "itin"), but planner+encryption are — OR still finds it
-    hits = idx.search("customer planner encryption")
+    # "customer" is absent from the doc, but "field"/"encryption" match — OR still finds it
+    hits = idx.search("customer field encryption")
     assert hits and hits[0]["path"] == "decisions/enc.md"
 
 
