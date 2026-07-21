@@ -295,7 +295,7 @@ fi
 for t in python3 git openssl; do
   command -v "$t" >/dev/null 2>&1 || die "missing required tool: $t"
 done
-python3 -c 'import venv' 2>/dev/null || die "python3 venv module not available"
+python3 -c 'import venv, ensurepip' 2>/dev/null || die "python3 venv/ensurepip not available — on Debian/Ubuntu: apt install python3-venv (e.g. python3.12-venv), then re-run"
 mkdir -p "$GW_DIR" "$ETC_DIR" "$RUN_DIR"
 ok "preflight: python3/git/openssl present; $GW_DIR $ETC_DIR $RUN_DIR ready"
 
@@ -310,7 +310,13 @@ ok "model: $MODEL (override with KNOW_MODEL=<id>)"
 
 # --- 3. deploy the gateway code + venv -----------------------------------------
 cp "$HERE/gateway/"*.py "$HERE/gateway/requirements.txt" "$GW_DIR/"
-[ -d "$GW_DIR/.venv" ] || { log "creating gateway venv"; python3 -m venv "$GW_DIR/.venv"; }
+# Rebuild if the venv is missing OR broken (a failed first attempt can leave the
+# dir without bin/python — a bare `-d` check would then skip recreation and fail at pip).
+if [ ! -x "$GW_DIR/.venv/bin/python" ]; then
+  log "creating gateway venv"
+  rm -rf "$GW_DIR/.venv"
+  python3 -m venv "$GW_DIR/.venv" || die "failed to create venv at $GW_DIR/.venv — install python3-venv (e.g. apt install python3.12-venv) and re-run"
+fi
 log "installing gateway deps (+ shiv, to build the CLI)"
 "$GW_DIR/.venv/bin/pip" install -q --no-cache-dir --upgrade pip >/dev/null
 "$GW_DIR/.venv/bin/pip" install -q --no-cache-dir -r "$GW_DIR/requirements.txt" shiv
