@@ -1,14 +1,16 @@
-"""Git-markdown store — the truth (spec §4). One fact per file, append-only raw/,
-secretary-owned curated/+INDEX, never-rm _superseded/. All writes scrubbed for
-secrets and committed through the env-pinned wrapper (spec §7.2) so the secretary's
-classifier can tell capture/secretary commits from human ones.
+"""Git-markdown store — the truth (spec §4). One fact per file, append-only
+_inbox/, secretary-owned dir-per-type concept docs, never-rm _superseded/. All
+writes scrubbed for secrets and committed through the env-pinned wrapper
+(spec §7.2) so the secretary's classifier can tell capture/secretary commits
+from human ones.
 
-Layout:
-  raw/<slug>-<hex>.md   append-only capture (minimal frontmatter)
-  curated/<slug>.md     secretary-promoted, polished
-  _superseded/...       retired facts (moved, never deleted)
-  INDEX                 secretary-maintained map of the curated set
-  CLAUDE.md             the curation methodology (read by the secretary agent)
+Layout (see layout.py for the source of truth):
+  _inbox/<slug>-<hex>.md          append-only capture (minimal frontmatter)
+  <type-dir>/<slug>.md            secretary-promoted, polished (architecture/
+                                   conventions/decisions/gotchas/runbooks/reference)
+  _superseded/...                 retired facts (moved, never deleted)
+  _contradictions/...             open + resolved contradiction notes
+  CLAUDE.md                       the curation methodology (read by the secretary agent)
 
 Methods are sync (git is blocking); the FastAPI handler runs them off the event
 loop via asyncio.to_thread.
@@ -21,14 +23,9 @@ from pathlib import Path
 
 import yaml
 
+import layout
 from config import CAPTURE_IDENTITY, MIRROR_REMOTE
 from scrub import scrub
-
-RAW = "raw"
-CURATED = "curated"
-SUPERSEDED = "_superseded"
-CONTRADICTIONS = "contradictions"
-SUBDIRS = (RAW, CURATED, SUPERSEDED, CONTRADICTIONS)
 
 
 # --- low-level helpers -------------------------------------------------------
@@ -113,8 +110,9 @@ def parse_md(text: str):
 
 # --- the store ----------------------------------------------------------------
 class GitStore:
-    def __init__(self, repo: Path):
+    def __init__(self, repo: Path, index=None):
         self.repo = Path(repo)
+        self.index = index
 
     def ensure_layout(self):
         """Create the repo skeleton if missing (init handled by the installer in
@@ -122,7 +120,8 @@ class GitStore:
         if not (self.repo / ".git").exists():
             self.repo.mkdir(parents=True, exist_ok=True)
             _git(self.repo, "init", "-q")
-        for d in SUBDIRS:
+        dirs = [layout.INBOX, layout.SUPERSEDED, layout.CONTRA, *layout.all_type_dirs()]
+        for d in dirs:
             p = self.repo / d
             p.mkdir(parents=True, exist_ok=True)
             keep = p / ".gitkeep"
@@ -130,15 +129,16 @@ class GitStore:
                 keep.write_text("")
 
     def _find(self, fact_id: str):
-        """Locate the file whose frontmatter id == fact_id, in raw/ or curated/."""
-        for sub in (CURATED, RAW):
-            d = self.repo / sub
-            if not d.is_dir():
-                continue
-            for f in sorted(d.glob("*.md")):
-                meta, _ = parse_md(f.read_text())
-                if meta.get("id") == fact_id:
-                    return f, meta
+        """Locate the file whose frontmatter id == fact_id, among curated concept
+        docs (type-dirs) or raw captures in _inbox/."""
+        candidates = list(layout.concept_files(self.repo))
+        inbox = self.repo / layout.INBOX
+        if inbox.is_dir():
+            candidates += sorted(inbox.glob("*.md"))
+        for f in candidates:
+            meta, _ = parse_md(f.read_text())
+            if meta.get("id") == fact_id:
+                return f, meta
         return None, None
 
     # --- write tools ---------------------------------------------------------
@@ -156,35 +156,36 @@ class GitStore:
                 "tags": [scrub(t) for t in (tags or [])], "timestamp": _now_iso(),
                 "author": attribution, "surface": surface,
                 "source": scrub(source) if source else None, "id": fid}
-        rel = f"{RAW}/{_slug(title)}-{fid}.md"
+        rel = f"{layout.INBOX}/{_slug(title)}-{fid}.md"
         path = self.repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(render_md(meta, body))
         msg = f"capture: {title} [{attribution}/{surface}]"
         commit(self.repo, msg, CAPTURE_IDENTITY)
         push_mirror(self.repo)
+        if self.index:
+            self.index.upsert(self.repo, rel)
         return {"status": "saved", "id": fid, "title": title, "path": rel}
 
     def list(self, filt: str | None = None) -> dict:
         self.ensure_layout()
         out = []
-        for sub in (CURATED, RAW):
-            d = self.repo / sub
-            if not d.is_dir():
+        inbox = self.repo / layout.INBOX
+        inbox_files = sorted(inbox.glob("*.md")) if inbox.is_dir() else []
+        for f in [*layout.concept_files(self.repo), *inbox_files]:
+            if f.name in layout.RESERVED:  # OKF reserved file, not a concept
                 continue
-            for f in sorted(d.glob("*.md")):
-                if f.name == "index.md":  # OKF reserved file, not a concept
+            meta, _ = parse_md(f.read_text())
+            title = meta.get("title", f.stem)
+            tags = meta.get("tags") or []
+            if filt:
+                hay = (title + " " + " ".join(map(str, tags))).lower()
+                if filt.lower() not in hay:
                     continue
-                meta, _ = parse_md(f.read_text())
-                title = meta.get("title", f.stem)
-                tags = meta.get("tags") or []
-                if filt:
-                    hay = (title + " " + " ".join(map(str, tags))).lower()
-                    if filt.lower() not in hay:
-                        continue
-                out.append({"id": meta.get("id", ""), "title": title,
-                            "status": sub, "type": meta.get("type", "Fact"),
-                            "tags": tags})
+            status = "raw" if f in inbox_files else "curated"
+            out.append({"id": meta.get("id", ""), "title": title,
+                        "status": status, "type": meta.get("type", "Fact"),
+                        "tags": tags})
         return {"count": len(out), "facts": out}
 
     def supersede(self, fact_id, by=None, attribution="unknown") -> dict:
@@ -192,7 +193,8 @@ class GitStore:
         f, meta = self._find(fact_id)
         if not f:
             raise ValueError(f"no fact with id {fact_id}")
-        dest_dir = self.repo / SUPERSEDED
+        old_rel = str(f.relative_to(self.repo))
+        dest_dir = self.repo / layout.SUPERSEDED
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / f.name
         # never rm — git mv preserves history
@@ -204,5 +206,7 @@ class GitStore:
         msg = f"capture: {note}: {meta.get('title', fact_id)} [{attribution}]"
         commit(self.repo, msg, CAPTURE_IDENTITY)
         push_mirror(self.repo)
+        if self.index:
+            self.index.delete(old_rel)
         return {"status": "superseded", "id": fact_id, "by": by,
                 "title": meta.get("title", fact_id)}

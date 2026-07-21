@@ -5,6 +5,8 @@ import subprocess
 import pytest
 
 import config
+import fts
+import layout
 from store import GitStore, parse_md, render_md
 
 
@@ -26,7 +28,7 @@ def test_save_writes_raw_file_committed_as_capture(store):
                    type="Architecture", attribution="alice")
     assert r["status"] == "saved"
     f = store.repo / r["path"]
-    assert f.exists() and f.parent.name == "raw"
+    assert f.exists() and f.parent.name == layout.INBOX
     meta, body = parse_md(f.read_text())
     assert meta["title"] == "Our gateway is Kong"
     assert meta["type"] == "Architecture"     # OKF required field
@@ -112,3 +114,31 @@ def test_render_emits_okf_field_order():
     text = render_md({"id": "z", "type": "Fact", "title": "T", "timestamp": "t"}, "b")
     keys = [ln.split(":")[0] for ln in text.splitlines() if ":" in ln and not ln.startswith("-")]
     assert keys.index("type") < keys.index("title") < keys.index("timestamp") < keys.index("id")
+
+
+def test_save_lands_in_inbox_and_indexes(tmp_path):
+    idx = fts.FtsIndex(tmp_path / "index.db")
+    s = GitStore(tmp_path, index=idx); s.ensure_layout()
+    res = s.save("HOME is not stable", "HOME forks per session on Podclave boxes.",
+                 type="Gotcha", attribution="joe@acme")
+    assert res["status"] == "saved"
+    assert res["path"].startswith("_inbox/")
+    assert (tmp_path / res["path"]).exists()
+    assert idx.search("HOME forks")[0]["path"] == res["path"]
+
+
+def test_ensure_layout_creates_type_dirs(tmp_path):
+    s = GitStore(tmp_path); s.ensure_layout()
+    for d in layout.all_type_dirs():
+        assert (tmp_path / d).is_dir()
+    for d in (layout.INBOX, layout.SUPERSEDED, layout.CONTRA):
+        assert (tmp_path / d).is_dir()
+
+
+def test_supersede_moves_and_deindexes(tmp_path):
+    idx = fts.FtsIndex(tmp_path / "index.db")
+    s = GitStore(tmp_path, index=idx); s.ensure_layout()
+    res = s.save("Old fact", "body text here", type="Fact", attribution="joe@acme")
+    s.supersede(res["id"], by=None, attribution="joe@acme")
+    assert idx.search("body text") == []
+    assert list((tmp_path / "_superseded").glob("*.md"))
