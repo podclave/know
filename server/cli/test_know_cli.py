@@ -37,3 +37,21 @@ def test_save_sends_user(tmp_path, monkeypatch):
     rc = know_cli.main(["save", "T", "--body", "some body", "--type", "Fact"])
     time.sleep(0.05)
     assert rc == 0 and seen["user"] == "joe@acme" and seen["op"] == "save"
+
+def test_resolve_user_reads_box_config(tmp_path, monkeypatch):
+    home = tmp_path / "home"; (home / ".podclave").mkdir(parents=True)
+    (home / ".podclave" / "user-email").write_text("joe@acme\n")
+    cfg = tmp_path / "config"
+    cfg.write_text("KNOW_KB_REPO=/root/know-kb\nKNOW_USER_FILE=$HOME/.podclave/user-email\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("KNOW_CONFIG", str(cfg))
+    monkeypatch.delenv("KNOW_USER", raising=False)
+    monkeypatch.delenv("KNOW_USER_FILE", raising=False)
+    assert know_cli._resolve_user(None) == "joe@acme"   # expands $HOME per-session
+
+def test_resolve_user_flag_and_env_beat_config(tmp_path, monkeypatch):
+    cfg = tmp_path / "config"; cfg.write_text("KNOW_USER_FILE=/nonexistent\n")
+    monkeypatch.setenv("KNOW_CONFIG", str(cfg))
+    monkeypatch.setenv("KNOW_USER", "envwins")
+    assert know_cli._resolve_user(None) == "envwins"
+    assert know_cli._resolve_user("flagwins") == "flagwins"

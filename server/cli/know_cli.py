@@ -7,6 +7,26 @@ import sys
 from pathlib import Path
 
 DEFAULT_SOCKET = "/run/know/know.sock"
+KNOW_CONFIG = os.environ.get("KNOW_CONFIG", "/etc/know/config")
+
+
+def _config_user():
+    """Fallback identity source: read KNOW_USER_FILE from the box config
+    (/etc/know/config), expanding env vars ($HOME) at call time so it resolves
+    per-session. Returns the stripped file contents, or None."""
+    # Re-read KNOW_CONFIG from the environment on every call (not just the module-level
+    # default) so tests — and any per-session override — can point this at a scratch file.
+    cfg_path = os.environ.get("KNOW_CONFIG", KNOW_CONFIG)
+    try:
+        with open(cfg_path) as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("KNOW_USER_FILE="):
+                    raw = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    return Path(os.path.expandvars(raw)).read_text().strip() or None
+    except OSError:
+        return None
+    return None
 
 
 def _resolve_user(cli_user):
@@ -24,6 +44,9 @@ def _resolve_user(cli_user):
                 return v
         except OSError:
             pass
+    v = _config_user()
+    if v:
+        return v
     return os.environ.get("USER", "").strip() or "anonymous"
 
 
