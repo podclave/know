@@ -7,7 +7,7 @@ import pytest
 import config
 import fts
 import layout
-from store import GitStore, parse_md, render_md
+from store import GitStore, parse_md, render_md, _git
 
 
 @pytest.fixture()
@@ -147,3 +147,48 @@ def test_supersede_moves_and_deindexes(tmp_path):
 def test_ensure_layout_creates_sources_dir(tmp_path):
     GitStore(tmp_path).ensure_layout()
     assert (tmp_path / "_sources").is_dir()
+
+
+def test_file_source_writes_and_commits(tmp_path):
+    st = GitStore(tmp_path); st.ensure_layout()
+    res = st.file_source("Q3 billing sync", "We discussed the billing retry schedule.",
+                         kind="meeting", source="notes", id="abc123", date="2026-07-20",
+                         attribution="alice")
+    assert res["status"] == "filed"
+    assert res["path"] == "_sources/meeting-notes-abc123.md"
+    p = tmp_path / res["path"]
+    meta, body = parse_md(p.read_text())
+    assert meta["type"] == "Source" and meta["kind"] == "meeting"
+    assert meta["source"] == "notes" and meta["date"] == "2026-07-20"
+    assert meta["author"] == "alice" and meta["id"] == "abc123"
+    assert "billing retry" in body
+    assert _git(tmp_path, "log", "-1", "--format=%ae").stdout.strip() == "capture@know.local"
+
+
+def test_file_source_idempotent_overwrite(tmp_path):
+    st = GitStore(tmp_path); st.ensure_layout()
+    st.file_source("Q3 sync", "first body", kind="meeting", source="notes", id="abc123")
+    n1 = int(_git(tmp_path, "rev-list", "--count", "HEAD").stdout)
+    st.file_source("Q3 sync", "second body", kind="meeting", source="notes", id="abc123")
+    n2 = int(_git(tmp_path, "rev-list", "--count", "HEAD").stdout)
+    files = list((tmp_path / "_sources").glob("*.md"))
+    assert len(files) == 1          # overwrote in place, no duplicate
+    assert n2 == n1 + 1             # exactly one new commit
+    assert parse_md(files[0].read_text())[1].strip() == "second body"
+
+
+def test_file_source_derives_stable_id_for_pasted(tmp_path):
+    st = GitStore(tmp_path); st.ensure_layout()
+    r1 = st.file_source("Q3 billing sync", "body one", kind="doc", source="pasted",
+                        id=None, date="2026-07-20")
+    assert r1["path"] == "_sources/doc-pasted-2026-07-20-q3-billing-sync.md"
+    r2 = st.file_source("Q3 billing sync", "body two", kind="doc", source="pasted",
+                        id=None, date="2026-07-20")
+    assert r2["path"] == r1["path"]     # same paste collides -> overwrite
+    assert len(list((tmp_path / "_sources").glob("*.md"))) == 1
+
+
+def test_file_source_empty_body_rejected(tmp_path):
+    st = GitStore(tmp_path); st.ensure_layout()
+    with pytest.raises(ValueError):
+        st.file_source("Title", "   ", kind="doc")
