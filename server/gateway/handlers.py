@@ -1,6 +1,7 @@
 """Keyless dispatch target for the daemon. No agent, no key."""
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 import config
@@ -16,6 +17,7 @@ EMPTY_NOTE = ("The brain is empty — nothing has been captured yet. "
 class Handlers:
     def __init__(self, repo: Path):
         self.repo = Path(repo)
+        self._write_lock = threading.Lock()
         # `ensure_layout` (which `git init`s if needed) must run before the
         # FtsIndex is constructed: FtsIndex.__init__ mkdir's the parent of
         # its db path, and since config.index_db() lives under repo/.git,
@@ -48,7 +50,8 @@ class Handlers:
                 "note": EMPTY_NOTE if empty else ""}
 
     def save(self, title, body, type=None, tags=None, source=None, user="anonymous") -> dict:
-        res = self.store.save(title, body, type=type, tags=tags, source=source, attribution=user)
+        with self._write_lock:
+            res = self.store.save(title, body, type=type, tags=tags, source=source, attribution=user)
         self._trigger_curation()
         return res
 
@@ -56,7 +59,8 @@ class Handlers:
         return self.store.list(filt)
 
     def supersede(self, fact_id, by=None, user="anonymous") -> dict:
-        return self.store.supersede(fact_id, by=by, attribution=user)
+        with self._write_lock:
+            return self.store.supersede(fact_id, by=by, attribution=user)
 
     def contradictions(self) -> dict:
         return {"records": secretary.contradiction_records(self.repo)}

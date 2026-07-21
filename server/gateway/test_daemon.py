@@ -67,3 +67,24 @@ def test_socket_roundtrip(tmp_path):
         buf += c.recv(4096)
     assert json.loads(buf)["ok"] is True
     c.close()
+
+
+def test_dispatch_non_dict_request_returns_error(tmp_path):
+    import os; os.environ["KNOW_NO_SYSTEMD"] = "1"
+    h = handlers.Handlers(tmp_path); h.store.ensure_layout()
+    for bad in (None, [1, 2], "ping", 5):
+        r = daemon.dispatch(h, bad)
+        assert r["ok"] is False and "malformed" in r["error"].lower()
+
+
+def test_concurrent_saves_are_serialized(tmp_path):
+    import os, threading
+    os.environ["KNOW_NO_SYSTEMD"] = "1"
+    h = handlers.Handlers(tmp_path); h.store.ensure_layout()
+    def saver(n):
+        h.save(f"Concurrent fact {n}", f"body number {n} here", type="Fact", user="joe@acme")
+    threads = [threading.Thread(target=saver, args=(i,)) for i in range(5)]
+    for t in threads: t.start()
+    for t in threads: t.join()
+    listed = h.list()
+    assert listed["count"] == 5          # all 5 saves committed, no git index race lost a write
