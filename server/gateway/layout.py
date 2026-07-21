@@ -32,6 +32,8 @@ def is_concept(path: Path, repo: Path) -> bool:
     if path.name in RESERVED or path.suffix != ".md":
         return False
     rel = path.relative_to(repo)
+    if len(rel.parts) < 2:  # concepts live inside a type-dir, never at the repo root
+        return False        # (keeps CLAUDE.md and other root docs out of the bundle)
     return not any(part.startswith((".", "_")) for part in rel.parts[:-1])
 
 

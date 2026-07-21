@@ -21,6 +21,18 @@ def test_concept_files_excludes_internal_and_reserved(tmp_path: Path):
     found = {p.name for p in layout.concept_files(tmp_path)}
     assert found == {"a.md"}
 
+def test_concept_files_excludes_root_level_docs(tmp_path: Path):
+    # root-level markdown (e.g. the methodology file) is never a concept — concepts
+    # live inside a type-dir, so deterministic finalization never mangles CLAUDE.md.
+    (tmp_path / "decisions").mkdir()
+    (tmp_path / "decisions" / "a.md").write_text("---\ntype: Decision\n---\nx")
+    (tmp_path / "CLAUDE.md").write_text("# methodology")
+    (tmp_path / "notes.md").write_text("loose root note")
+    found = {p.name for p in layout.concept_files(tmp_path)}
+    assert found == {"a.md"}
+    assert not layout.is_concept(tmp_path / "CLAUDE.md", tmp_path)
+
+
 def test_concept_files_keeps_underscore_prefixed_filename(tmp_path):
     (tmp_path / "decisions").mkdir()
     (tmp_path / "decisions" / "_draft.md").write_text("---\ntype: Decision\n---\nx")
