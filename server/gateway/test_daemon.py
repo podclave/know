@@ -27,3 +27,43 @@ def test_search_empty_brain_is_honest(tmp_path):
     res = h.search("anything")
     assert res["empty"] is True
     assert "nothing" in res["note"].lower() or "empty" in res["note"].lower()
+
+
+# --- daemon tests (Task 8) ---
+import json, socket, threading, time
+import daemon, handlers
+
+
+def test_dispatch_pure(tmp_path):
+    import os; os.environ["KNOW_NO_SYSTEMD"] = "1"
+    h = handlers.Handlers(tmp_path); h.store.ensure_layout()
+    assert daemon.dispatch(h, {"op": "ping"})["ok"] is True
+    r = daemon.dispatch(h, {"op": "save", "title": "T", "body": "some body",
+                            "type": "Fact", "user": "joe@acme"})
+    assert r["ok"] and r["result"]["status"] == "saved"
+    s = daemon.dispatch(h, {"op": "search", "query": "some body"})
+    assert s["ok"] and s["result"]["hits"][0]["title"] == "T"
+
+
+def test_dispatch_unknown_op(tmp_path):
+    import os; os.environ["KNOW_NO_SYSTEMD"] = "1"
+    h = handlers.Handlers(tmp_path); h.store.ensure_layout()
+    r = daemon.dispatch(h, {"op": "nope"})
+    assert r["ok"] is False and "unknown" in r["error"].lower()
+
+
+def test_socket_roundtrip(tmp_path):
+    import os; os.environ["KNOW_NO_SYSTEMD"] = "1"
+    sock = tmp_path / "know.sock"
+    t = threading.Thread(target=daemon.serve, args=(sock, tmp_path), daemon=True)
+    t.start()
+    for _ in range(50):
+        if sock.exists(): break
+        time.sleep(0.02)
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); c.connect(str(sock))
+    c.sendall((json.dumps({"op": "ping"}) + "\n").encode())
+    buf = b""
+    while not buf.endswith(b"\n"):
+        buf += c.recv(4096)
+    assert json.loads(buf)["ok"] is True
+    c.close()
