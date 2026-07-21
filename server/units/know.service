@@ -1,0 +1,14 @@
+[Unit]
+Description=know brain daemon (keyless, unix socket)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/know
+Environment=KNOW_KB_REPO=/root/know-kb
+ExecStart=/opt/know/.venv/bin/python -m daemon
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
