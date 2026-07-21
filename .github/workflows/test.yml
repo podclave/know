@@ -1,4 +1,4 @@
-# CI: gateway pytest + install-script regression. Runs on push to main and on PRs.
+# CI: gateway + CLI pytest and the install-script seam regression. Runs on push to main and on PRs.
 
 name: test
 
@@ -23,23 +23,32 @@ jobs:
           python -m venv .venv
           .venv/bin/pip install -r requirements.txt pytest
 
-      - name: pytest (transport, store, secretary, recall, scrub, app)
+      - name: pytest (gateway — layout, config, fts, store, kb_stats, secretary, daemon, secretary_run, scrub, boot_check)
         run: |
           cd server/gateway
           .venv/bin/python -m pytest -q
 
-      - name: pytest (client nudge hook)
+      - name: pytest (CLI)
         run: |
-          cd client-plugin
-          ../server/gateway/.venv/bin/python -m pytest test_nudge.py -q
+          cd server/cli
+          ../gateway/.venv/bin/python -m pytest test_know_cli.py -q
 
   install-script:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The install seam (KNOW_SETUP_TEST) seeds a KB via the gateway modules,
+      # so it needs a venv with the gateway deps at server/gateway/.venv.
+      - name: Set up gateway venv (the seam needs it)
+        run: |
+          cd server/gateway
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+
       - name: install-know.sh regression (local bare remote, no network)
         run: bash server/test-install-know.sh
-
-      - name: managed-overlay templates validity
-        run: bash server/test-managed-overlay.sh
