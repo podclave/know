@@ -142,3 +142,8 @@ def test_supersede_moves_and_deindexes(tmp_path):
     s.supersede(res["id"], by=None, attribution="joe@acme")
     assert idx.search("body text") == []
     assert list((tmp_path / "_superseded").glob("*.md"))
+
+
+def test_ensure_layout_creates_sources_dir(tmp_path):
+    GitStore(tmp_path).ensure_layout()
+    assert (tmp_path / "_sources").is_dir()

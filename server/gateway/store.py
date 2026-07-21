@@ -120,7 +120,8 @@ class GitStore:
         if not (self.repo / ".git").exists():
             self.repo.mkdir(parents=True, exist_ok=True)
             _git(self.repo, "init", "-q")
-        dirs = [layout.INBOX, layout.SUPERSEDED, layout.CONTRA, *layout.all_type_dirs()]
+        dirs = [layout.INBOX, layout.SUPERSEDED, layout.CONTRA, layout.SOURCES,
+                *layout.all_type_dirs()]
         for d in dirs:
             p = self.repo / d
             p.mkdir(parents=True, exist_ok=True)
