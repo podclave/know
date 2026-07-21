@@ -34,3 +34,16 @@ def test_upsert_and_delete(tmp_path):
     assert idx.search("HOME forks")[0]["path"] == "gotchas/g.md"
     idx.delete("gotchas/g.md")
     assert idx.search("HOME forks") == []
+
+def test_search_with_embedded_quote_does_not_crash(tmp_path):
+    repo = tmp_path
+    _concept(repo, "runbooks", "retry.md", "Runbook", "Payments retry",
+             "Exponential backoff on payments.")
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    hits = idx.search('payments"')      # stray quote must not blank a valid word
+    assert hits and hits[0]["path"] == "runbooks/retry.md"
+
+def test_search_empty_query_returns_empty(tmp_path):
+    idx = fts.FtsIndex(tmp_path / "index.db"); idx.rebuild(tmp_path)
+    assert idx.search("") == []
+    assert idx.search("   ") == []
