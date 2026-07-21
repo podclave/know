@@ -20,13 +20,14 @@ def test_search_renders_hits(tmp_path, capsys, monkeypatch):
     sock = tmp_path / "s.sock"
     _fake_daemon(sock, lambda req: {"ok": True, "result": {
         "query": req.get("query"), "empty": False, "secretary_behind": False, "note": "",
-        "curated": 1, "raw": 0,
+        "curated": 1, "raw": 0, "root": "/root/phunware-kb",
         "hits": [{"path":"runbooks/x.md","title":"X","type":"Runbook","score":-1.0,
                   "snippet":"…", "disputed": True}]}})
     monkeypatch.setenv("KNOW_SOCKET", str(sock))
     rc = know_cli.main(["search", "payments", "retry"])
     out = capsys.readouterr().out
-    assert rc == 0 and "runbooks/x.md" in out and "disputed" in out.lower()
+    # absolute path (root + rel) so the agent opens the right KB, not a guessed one
+    assert rc == 0 and "/root/phunware-kb/runbooks/x.md" in out and "disputed" in out.lower()
 
 def test_save_sends_user(tmp_path, monkeypatch):
     sock = tmp_path / "s.sock"; seen = {}

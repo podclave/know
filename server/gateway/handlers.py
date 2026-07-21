@@ -46,6 +46,7 @@ class Handlers:
         empty = curated == 0 and raw == 0
         hits = [] if empty else self.index.search(query, limit=limit, disputed=self._disputed())
         return {"query": query, "hits": hits, "curated": curated, "raw": raw,
+                "root": str(self.repo),  # so a caller can open the right file, not guess the KB root
                 "empty": empty, "secretary_behind": kb_stats.secretary_behind(curated, raw),
                 "note": EMPTY_NOTE if empty else ""}
 
