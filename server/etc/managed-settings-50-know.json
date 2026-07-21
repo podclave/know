@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "allow": ["Bash(/usr/local/bin/know:*)"]
+  }
+}
