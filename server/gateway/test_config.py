@@ -22,10 +22,9 @@ def test_paths_default_and_override(monkeypatch):
     c = _fresh(monkeypatch)
     assert c.KB_REPO == Path("/root/know-kb")
     assert c.SOCKET_PATH == Path("/run/know/know.sock")
-    assert c.INDEX_DB == Path("/root/know-kb/.git/know/index.db")
     c = _fresh(monkeypatch, KNOW_KB_REPO="/root/acme-kb")
     assert c.KB_REPO == Path("/root/acme-kb")
-    assert c.INDEX_DB == Path("/root/acme-kb/.git/know/index.db")
+    assert c.index_db(Path("/root/acme-kb")) == Path("/root/acme-kb/.git/know/index.db")
 
 def test_resolve_user_precedence(monkeypatch, tmp_path):
     c = _fresh(monkeypatch, USER="fallback")

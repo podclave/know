@@ -6,7 +6,6 @@ GUARD_ENV = "KNOW_AGENT"  # recursion guard, set on server-side agent runs
 
 KB_REPO = Path(os.environ.get("KNOW_KB_REPO", "/root/know-kb"))
 SOCKET_PATH = Path(os.environ.get("KNOW_SOCKET", "/run/know/know.sock"))
-INDEX_DB = Path(os.environ.get("KNOW_INDEX_DB", str(KB_REPO / ".git" / "know" / "index.db")))
 NAME = os.environ.get("KNOW_NAME", "know").strip() or "know"
 
 # The two reserved bot identities: the bot/human classifier trusts ONLY these
