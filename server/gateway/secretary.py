@@ -281,7 +281,7 @@ def open_contradictions(repo: Path):
 def resolve_contradictions(repo: Path, protected: set, pre_open: set) -> int:
     """Dequeue (spec §13.4 — human always wins): when a human edits a curated concept
     that a PRE-EXISTING open contradiction targets, the human has spoken, so close that
-    contradiction — move it to contradictions/resolved/ (never rm) and stamp
+    contradiction — move it to _contradictions/resolved/ (never rm) and stamp
     status: resolved. Only records that were already open at pass start (`pre_open`) are
     eligible, so a contradiction FILED this same pass isn't closed before anyone sees it.
     The record stays as an audit trail; if the human didn't actually resolve it, a future
@@ -387,7 +387,7 @@ def resolve_contradiction(repo: Path, ident: str, decision: str, *, text: str | 
     editing for the user (spec §13.4). `decision`:
       - 'keep'    : the existing curated fact stands; the conflicting claim was wrong.
       - 'replace' : the curated fact is updated to `text` (the corrected fact).
-    Either way the record is archived to contradictions/resolved/ (never rm), stamped
+    Either way the record is archived to _contradictions/resolved/ (never rm), stamped
     with who decided, the decision, and when. A 'replace' edit is committed under the
     RESOLVER's own (non-bot) identity so it rides 'human always wins' — the next
     curation pass treats the resolved fact as authoritative. Holds the secretary flock
@@ -582,7 +582,7 @@ generate_index = generate_maps
 def validate_links(repo: Path):
     """Check the knowledge-graph edges. Returns (total_intra_bundle_links, [broken]).
     A link is broken if it starts with '/' (non-conformant per OKF — breaks GitHub
-    rendering) or its .md target doesn't resolve to a sibling in curated/. OKF consumers
+    rendering) or its .md target doesn't resolve to a sibling in the type-dirs. OKF consumers
     tolerate broken links, so this REPORTS (in the pass note) rather than fails."""
     from store import parse_md
     total, broken = 0, []
@@ -669,17 +669,17 @@ def _run_pass_locked(repo, model, timeout, agent) -> dict:
     # Resolve raw ids against the CURRENT raw/ (not a pass-start snapshot): a `save`
     # can land via a `capture` commit WHILE the agent runs, and if the agent curated
     # that fresh fact we must still move it out of raw/ — else it stays duplicated in
-    # raw/ AND curated/ and gets re-curated forever. (capture is a bot author, so the
+    # raw/ AND the type-dirs and gets re-curated forever. (capture is a bot author, so the
     # mid-pass commit doesn't trip the human-edit concurrency guard below.)
     raw_map = _raw_id_map(repo)
-    # incorporated (now in curated/) + queued (now in contradictions/) both leave the
+    # incorporated (now in the type-dirs) + queued (now in _contradictions/) both leave the
     # raw backlog -> moved to _superseded/. GUARD: a fact only leaves raw/ once its gist
     # is VERIFIABLY PRESENT in the destination — incorporated must be represented in the
-    # curated bundle, queued must be represented in contradictions/. This is content-
+    # type-dirs bundle, queued must be represented in _contradictions/. This is content-
     # based (not "did this pass write a file"), so it (a) blocks a lying/empty manifest
     # from moving facts that aren't actually curated, AND (b) self-heals facts that are
     # ALREADY represented (a re-run or a mid-pass capture) instead of leaving them
-    # duplicated in raw/ + curated/ forever.
+    # duplicated in raw/ + type-dirs forever.
     curated_text = _bundle_text(_concept_files(repo))
     contra_text = _bundle_text(open_contradictions(repo))
     incorporated = [i for i in (manifest.get("incorporated_raw_ids") or [])
@@ -711,7 +711,7 @@ def _run_pass_locked(repo, model, timeout, agent) -> dict:
     # rebuild the derived FTS index from the reshaped bundle — best-effort (a rebuildable
     # cache under .git, never a reason to fail or block a pass).
     try:
-        fts.FtsIndex(config.INDEX_DB).rebuild(repo)
+        fts.FtsIndex(config.index_db(repo)).rebuild(repo)
     except Exception:
         pass
 

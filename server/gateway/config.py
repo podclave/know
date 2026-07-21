@@ -20,6 +20,11 @@ MIRROR_REMOTE = "mirror"
 _DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
 
+def index_db(repo) -> Path:
+    """The FTS index path for a given KB repo (a derived cache under .git)."""
+    return Path(repo) / ".git" / "know" / "index.db"
+
+
 def model_id() -> str:
     return os.environ.get("KNOW_MODEL", "").strip() or _DEFAULT_MODEL
 
