@@ -102,3 +102,20 @@ def test_search_omits_appendix_when_no_sources(tmp_path, capsys, monkeypatch):
     monkeypatch.setenv("KNOW_SOCKET", str(sock))
     know_cli.main(["search", "billing"])
     assert "raw sources" not in capsys.readouterr().out
+
+def test_search_archive_only_brain_renders_sources_without_concepts(tmp_path, capsys, monkeypatch):
+    sock = tmp_path / "s.sock"
+    _fake_daemon(sock, lambda req: {"ok": True, "result": {
+        "query": req.get("query"), "empty": False, "secretary_behind": False, "note": "",
+        "curated": 0, "raw": 0, "root": "/root/know-kb",
+        "hits": [],
+        "source_hits": [{"path": "_sources/meeting-notes-abc123.md", "title": "Q3 billing sync",
+                         "kind": "meeting", "source": "notes", "date": "2026-07-20",
+                         "score": -1.0, "snippet": "…billing…"}]}})
+    monkeypatch.setenv("KNOW_SOCKET", str(sock))
+    rc = know_cli.main(["search", "billing"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "No curated matches." in out
+    assert "raw sources" in out
+    assert "/root/know-kb/_sources/meeting-notes-abc123.md" in out

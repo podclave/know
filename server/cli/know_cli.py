@@ -86,7 +86,7 @@ def _render_search(res):
         if res.get("secretary_behind"):
             print("\n(note: the inbox is ahead of curation — some facts may not be organized yet)")
     else:
-        print(f"No matches. ({res.get('curated',0)} curated / {res.get('raw',0)} in inbox)")
+        print(f"No curated matches. ({res.get('curated',0)} curated / {res.get('raw',0)} in inbox)")
     srcs = res.get("source_hits") or []
     if srcs:
         print("\n— also found in raw sources (not curated facts) —")
