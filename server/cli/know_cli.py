@@ -77,9 +77,12 @@ def _render_search(res):
     if not hits:
         print(f"No matches. ({res.get('curated',0)} curated / {res.get('raw',0)} in inbox)")
         return
+    root = (res.get("root") or "").rstrip("/")
     for h in hits:
         flag = "  ⚠ disputed" if h.get("disputed") else ""
-        print(f"- {h['title']}  [{h.get('type','')}]  {h['path']}{flag}")
+        # absolute path so the reader opens THIS brain's file, never guesses the KB root
+        path = f"{root}/{h['path']}" if root else h["path"]
+        print(f"- {h['title']}  [{h.get('type','')}]  {path}{flag}")
         if h.get("snippet"):
             print(f"    {h['snippet']}")
     if res.get("secretary_behind"):

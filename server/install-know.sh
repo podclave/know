@@ -390,8 +390,12 @@ fi
 
 # --- 8. enable + start the daemon + curation timer ------------------------------
 systemctl daemon-reload
-systemctl enable --now know.service know-secretary.timer
-ok "know.service + know-secretary.timer enabled"
+systemctl enable know.service know-secretary.timer >/dev/null 2>&1 || true
+systemctl start know-secretary.timer
+# restart (not just start) so a RE-RUN that redeployed /opt/know code actually reloads it —
+# `enable --now`/`start` no-op on an already-running daemon and would keep serving old code.
+systemctl restart know.service
+ok "know.service (re)started + know-secretary.timer enabled"
 
 # --- 9. install the Claude Code skill -------------------------------------------
 mkdir -p "$SKILL_DIR"

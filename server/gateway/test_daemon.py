@@ -20,6 +20,7 @@ def test_save_then_search(tmp_path):
     res = h.search("payments retry")
     assert res["hits"][0]["title"] == "Payments retry backoff"
     assert res["empty"] is False
+    assert res["root"] == str(tmp_path)   # self-locating: callers open THIS brain's files
 
 
 def test_search_empty_brain_is_honest(tmp_path):
