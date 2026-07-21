@@ -1,0 +1,22 @@
+# server/gateway/test_layout.py
+from pathlib import Path
+import layout
+
+def test_type_dir_maps_known_and_falls_back():
+    assert layout.type_dir("Decision") == "decisions"
+    assert layout.type_dir("Architecture") == "architecture"
+    assert layout.type_dir("Fact") == "reference"
+    assert layout.type_dir(None) == "reference"
+    assert layout.type_dir("Nonsense") == "reference"
+
+def test_concept_files_excludes_internal_and_reserved(tmp_path: Path):
+    (tmp_path / "decisions").mkdir()
+    (tmp_path / "_inbox").mkdir()
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "decisions" / "a.md").write_text("---\ntype: Decision\n---\nx")
+    (tmp_path / "README.md").write_text("map")
+    (tmp_path / "index.md").write_text("map")
+    (tmp_path / "_inbox" / "b.md").write_text("---\n---\nraw")
+    (tmp_path / ".git" / "c.md").write_text("junk")
+    found = {p.name for p in layout.concept_files(tmp_path)}
+    assert found == {"a.md"}
