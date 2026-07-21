@@ -48,3 +48,22 @@ def test_apply_places_files(tmp_path):
     assert (target / "_inbox" / "r.md").exists()
     assert (target / "_contradictions" / "resolved" / "cr.md").exists()
     assert not any("# old map" in p.read_text() for p in target.rglob("*.md"))  # old index dropped
+
+
+def test_rewrites_bare_cross_links_across_type_dirs(tmp_path):
+    old = tmp_path / "old"
+    (old / "curated").mkdir(parents=True)
+    (old / "raw").mkdir()
+    (old / "curated" / "authentication.md").write_text(store.render_md(
+        {"type": "Architecture", "title": "Auth"},
+        "See [the database](database.md) and [self](authentication.md)."))
+    (old / "curated" / "database.md").write_text(store.render_md(
+        {"type": "Decision", "title": "DB"}, "the db"))
+    target = tmp_path / "kb"
+    store.GitStore(target).ensure_layout()
+    rows = migrate_kb.plan(old, target)
+    migrate_kb.apply_plan(old, target, rows)
+    assert migrate_kb.rewrite_links(target, rows) == 1
+    body = (target / "architecture" / "authentication.md").read_text()
+    assert "](../decisions/database.md)" in body   # cross-type-dir link repaired
+    assert "](authentication.md)" in body           # same-dir self-link stays bare

@@ -22,9 +22,9 @@ The target's new CLAUDE.md / README.md / index.md are preserved. Nothing is push
 after reviewing, wire the remote and force-push yourself.
 """
 import argparse
+import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
@@ -92,6 +92,43 @@ def apply_plan(old_root, target_root, rows):
     return moved
 
 
+_LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def rewrite_links(target_root, rows):
+    """Old curated facts cross-linked each other by bare filename (flat curated/).
+    After the move into type-dirs, fix those links to the targets' new relative paths."""
+    target_root = Path(target_root)
+    curated_new = {
+        Path(src).name: Path(dest).parent.name
+        for src, dest, act in rows
+        if act == "move" and src.startswith("curated/")
+    }
+    changed = 0
+    for src, dest, act in rows:
+        if act != "move" or not src.startswith("curated/"):
+            continue
+        f = target_root / dest
+        src_dir = Path(dest).parent.name
+        text = f.read_text()
+
+        def repl(m):
+            raw = m.group(1)
+            path, frag = (raw.split("#", 1) + [""])[:2]
+            frag = "#" + frag if "#" in raw else ""
+            if "/" in path or path not in curated_new:
+                return m.group(0)
+            tdir = curated_new[path]
+            newpath = path if tdir == src_dir else f"../{tdir}/{path}"
+            return f"]({newpath}{frag})"
+
+        new = _LINK_RE.sub(repl, text)
+        if new != text:
+            f.write_text(new)
+            changed += 1
+    return changed
+
+
 def _installed_kb():
     try:
         for line in open("/etc/know/config"):
@@ -149,8 +186,9 @@ def main(argv=None):
             return 0
 
         n = apply_plan(old, target, rows)
+        relinked = rewrite_links(target, rows)
         sha = store.commit(target, "migrate: import old brain into dir-per-type layout", CAPTURE_IDENTITY)
-        print(f"Migrated {n} files; committed {sha}.\n")
+        print(f"Migrated {n} files ({relinked} had cross-links rewritten); committed {sha}.\n")
         print("Next steps:")
         print(f"  1. Review:        git -C {target} show --stat HEAD   |   ls {target}")
         print(f"  2. Curate:        systemctl start know-secretary.service   (dedupes _inbox, regenerates maps)")
