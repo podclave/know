@@ -134,10 +134,12 @@ timestamp: '<ISO 8601, e.g. 2026-06-17T04:00:00Z>'
 
 CROSS-LINKING (form the knowledge graph — this is what makes the bundle an OKF graph):
 - When a concept's prose naturally references ANOTHER curated concept by name, link to \
-it with a FILE-RELATIVE markdown link to a SIBLING file in the SAME type-dir, e.g. \
-[Deploy pipeline](deploy-pipeline.md).
-- Use file-relative paths only. NEVER start a link with '/' (breaks GitHub rendering); \
-do NOT use bare filenames that aren't actual sibling files in the same type-dir.
+it with a FILE-RELATIVE markdown link — a bare filename for a sibling in the SAME \
+type-dir, e.g. [Deploy pipeline](deploy-pipeline.md), or a relative path INTO another \
+type-dir, e.g. [Primary database](../decisions/database.md). Cross-type-dir links are \
+the common case (a Gotcha linking a Runbook, a Decision linking an Architecture) — don't \
+confine links to the current type-dir.
+- Use file-relative paths only. NEVER start a link with '/' (breaks GitHub rendering).
 - Only link to concepts that ACTUALLY EXIST (or that you are creating this pass). \
 Do NOT invent link targets.
 - One link per concept mention per section is enough — do NOT over-link.
