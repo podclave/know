@@ -36,7 +36,7 @@ KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbA" bash "$INSTALL" --no-remote >"$T/a.log" 
 [ $rc -eq 0 ] && ok "exits 0" || { no "exit $rc"; cat "$T/a.log"; }
 [ -d "$T/kbA/.git" ] && ok "created local repo" || no "no repo"
 git -C "$T/kbA" remote | grep -qx mirror && no "should have NO mirror remote" || ok "no mirror remote"
-for d in $TYPE_DIRS _inbox _superseded _contradictions; do
+for d in $TYPE_DIRS _inbox _superseded _contradictions _sources; do
   [ -d "$T/kbA/$d" ] && ok "seeded $d/" || no "missing $d/"
 done
 [ -f "$T/kbA/README.md" ] && ok "seeded README.md" || no "no README.md"
@@ -60,7 +60,7 @@ KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbB" bash "$INSTALL" --remote "$REMOTE" >"$T/
 [ $rc -eq 0 ] && ok "exits 0" || { no "exit $rc"; cat "$T/b.log"; }
 git -C "$T/kbB" remote get-url mirror 2>/dev/null | grep -q "remote.git" && ok "wired mirror remote" || no "no mirror remote"
 [ -n "$(git ls-remote "$REMOTE" 2>/dev/null)" ] && ok "pushed: remote now has commits" || no "remote still empty"
-for d in $TYPE_DIRS _inbox _superseded _contradictions; do
+for d in $TYPE_DIRS _inbox _superseded _contradictions _sources; do
   [ -d "$T/kbB/$d" ] && ok "B: seeded $d/" || no "B: missing $d/"
 done
 
@@ -79,7 +79,7 @@ KNOW_SETUP_TEST=1 KNOW_KB_REPO="$T/kbC" bash "$INSTALL" --remote "$REMOTE" >"$T/
 [ "$(git -C "$T/kbC" rev-list --count HEAD 2>/dev/null)" = "$B_COUNT" ] && ok "history matches B ($B_COUNT commits)" || no "history mismatch"
 grep -qi "restoring KB from remote" "$T/c.log" && ok "took the restore path (not seed)" || no "did not log restore"
 [ -z "$(git -C "$T/kbC" config --local user.email 2>/dev/null)" ] && ok "restore left no repo-local identity pin" || no "restore pinned a repo-local identity"
-for d in $TYPE_DIRS _inbox _superseded _contradictions; do
+for d in $TYPE_DIRS _inbox _superseded _contradictions _sources; do
   [ -d "$T/kbC/$d" ] && ok "C: self-healed $d/" || no "C: missing $d/ after restore"
 done
 

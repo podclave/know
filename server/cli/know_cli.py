@@ -73,20 +73,29 @@ def _render_search(res):
     if res.get("empty"):
         print(res.get("note") or "The brain is empty.")
         return
-    hits = res.get("hits") or []
-    if not hits:
-        print(f"No matches. ({res.get('curated',0)} curated / {res.get('raw',0)} in inbox)")
-        return
     root = (res.get("root") or "").rstrip("/")
-    for h in hits:
-        flag = "  ⚠ disputed" if h.get("disputed") else ""
-        # absolute path so the reader opens THIS brain's file, never guesses the KB root
-        path = f"{root}/{h['path']}" if root else h["path"]
-        print(f"- {h['title']}  [{h.get('type','')}]  {path}{flag}")
-        if h.get("snippet"):
-            print(f"    {h['snippet']}")
-    if res.get("secretary_behind"):
-        print("\n(note: the inbox is ahead of curation — some facts may not be organized yet)")
+    hits = res.get("hits") or []
+    if hits:
+        for h in hits:
+            flag = "  ⚠ disputed" if h.get("disputed") else ""
+            # absolute path so the reader opens THIS brain's file, never guesses the KB root
+            path = f"{root}/{h['path']}" if root else h["path"]
+            print(f"- {h['title']}  [{h.get('type','')}]  {path}{flag}")
+            if h.get("snippet"):
+                print(f"    {h['snippet']}")
+        if res.get("secretary_behind"):
+            print("\n(note: the inbox is ahead of curation — some facts may not be organized yet)")
+    else:
+        print(f"No curated matches. ({res.get('curated',0)} curated / {res.get('raw',0)} in inbox)")
+    srcs = res.get("source_hits") or []
+    if srcs:
+        print("\n— also found in raw sources (not curated facts) —")
+        for s in srcs:
+            label = " · ".join(x for x in (s.get("kind"), s.get("source"), s.get("date")) if x)
+            path = f"{root}/{s['path']}" if root else s["path"]
+            print(f"- {s['title']}  [{label}]  {path}")
+            if s.get("snippet"):
+                print(f"    {s['snippet']}")
 
 
 def main(argv=None):
@@ -104,6 +113,13 @@ def main(argv=None):
     sr = sub.add_parser("resolve"); sr.add_argument("id"); sr.add_argument("decision", choices=["keep","replace"])
     sr.add_argument("--correction"); sr.add_argument("--note")
     sub.add_parser("setup")
+    sfile = sub.add_parser("file")
+    sfile.add_argument("--title", required=True)
+    sfile.add_argument("--body", default="-")
+    sfile.add_argument("--kind", default="doc")
+    sfile.add_argument("--source", default="pasted")
+    sfile.add_argument("--id")
+    sfile.add_argument("--date")
     a = p.parse_args(argv)
     user = _resolve_user(a.user)
 
@@ -118,6 +134,10 @@ def main(argv=None):
         tags = [t.strip() for t in a.tags.split(",")] if a.tags else None
         r = _request({"op": "save", "title": a.title, "body": body, "type": a.type,
                       "tags": tags, "source": a.source, "user": user}, sock)
+    elif a.cmd == "file":
+        body = sys.stdin.read() if a.body == "-" and not sys.stdin.isatty() else (a.body if a.body != "-" else "")
+        r = _request({"op": "file", "title": a.title, "body": body, "kind": a.kind,
+                      "source": a.source, "id": a.id, "date": a.date, "user": user}, sock)
     elif a.cmd == "list":
         r = _request({"op": "list", "filt": a.filter}, sock)
     elif a.cmd == "supersede":

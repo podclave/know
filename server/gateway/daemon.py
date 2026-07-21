@@ -8,7 +8,7 @@ from pathlib import Path
 import config
 from handlers import Handlers
 
-_VERBS = {"search", "save", "list", "supersede", "contradictions", "resolve"}
+_VERBS = {"search", "save", "list", "supersede", "contradictions", "resolve", "file"}
 
 
 def dispatch(h: Handlers, req: dict) -> dict:

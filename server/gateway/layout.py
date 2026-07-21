@@ -5,6 +5,7 @@ INBOX = "_inbox"
 SUPERSEDED = "_superseded"
 CONTRA = "_contradictions"
 CONTRA_RESOLVED = "_contradictions/resolved"
+SOURCES = "_sources"
 RESERVED = {"README.md", "index.md", "log.md"}
 
 # OKF `type` -> directory. Unknown/Fact fall back to reference.
@@ -39,3 +40,10 @@ def is_concept(path: Path, repo: Path) -> bool:
 
 def concept_files(repo: Path) -> list[Path]:
     return sorted(p for p in repo.rglob("*.md") if is_concept(p, repo))
+
+
+def source_files(repo: Path) -> list[Path]:
+    """Archived raw source docs (meeting transcripts, PRDs). An internal `_`-dir, so
+    these are NOT concepts — they never get curated, only indexed as a search fallback."""
+    d = repo / SOURCES
+    return sorted(d.glob("*.md")) if d.is_dir() else []

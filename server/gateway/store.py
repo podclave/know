@@ -120,7 +120,8 @@ class GitStore:
         if not (self.repo / ".git").exists():
             self.repo.mkdir(parents=True, exist_ok=True)
             _git(self.repo, "init", "-q")
-        dirs = [layout.INBOX, layout.SUPERSEDED, layout.CONTRA, *layout.all_type_dirs()]
+        dirs = [layout.INBOX, layout.SUPERSEDED, layout.CONTRA, layout.SOURCES,
+                *layout.all_type_dirs()]
         for d in dirs:
             p = self.repo / d
             p.mkdir(parents=True, exist_ok=True)
@@ -166,6 +167,36 @@ class GitStore:
         if self.index:
             self.index.upsert(self.repo, rel)
         return {"status": "saved", "id": fid, "title": title, "path": rel}
+
+    def file_source(self, title, body, kind="doc", source="pasted", id=None,
+                    date=None, attribution="unknown") -> dict:
+        """Archive a raw source doc (meeting transcript, PRD) under _sources/. NOT a
+        concept — the secretary never curates it; it exists for provenance + as a
+        searchable fallback. Idempotent: the filename is a pure function of stable
+        inputs, so re-filing the same source overwrites in place (one commit)."""
+        self.ensure_layout()
+        title = scrub(title.strip())
+        body = scrub(body.strip())
+        if not body:
+            raise ValueError("empty source body")
+        kind = (kind or "doc").strip() or "doc"
+        source = scrub((source or "pasted").strip()) or "pasted"
+        # A pulled meeting has an external id; a pasted doc doesn't — derive a
+        # deterministic one from date+title so a re-paste collides and overwrites.
+        if not id:
+            id = f"{date}-{_slug(title)}" if date else _slug(title)
+        rel = f"{layout.SOURCES}/{_slug(kind)}-{_slug(source)}-{_slug(str(id))}.md"
+        meta = {"type": "Source", "title": title, "timestamp": _now_iso(),
+                "author": attribution, "source": source, "id": id,
+                "kind": kind, "date": date}
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(render_md(meta, body))
+        commit(self.repo, f"file: {title} [{attribution}]", CAPTURE_IDENTITY)
+        push_mirror(self.repo)
+        if self.index:
+            self.index.upsert_source(self.repo, rel)
+        return {"status": "filed", "path": rel, "id": id, "title": title, "kind": kind}
 
     def list(self, filt: str | None = None) -> dict:
         self.ensure_layout()

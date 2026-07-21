@@ -41,3 +41,19 @@ def test_concept_files_keeps_underscore_prefixed_filename(tmp_path):
     found = {str(p.relative_to(tmp_path)) for p in layout.concept_files(tmp_path)}
     assert "decisions/_draft.md" in found      # underscore filename under a real type-dir: kept
     assert "_inbox/_raw.md" not in found        # still excluded: it's under an internal dir
+
+
+def test_source_files_finds_sources(tmp_path):
+    (tmp_path / "_sources").mkdir()
+    (tmp_path / "_sources" / "meeting-notes-x.md").write_text("---\ntype: Source\n---\nbody")
+    (tmp_path / "decisions").mkdir()
+    (tmp_path / "decisions" / "d.md").write_text("---\ntype: Decision\n---\nbody")
+    assert [p.name for p in layout.source_files(tmp_path)] == ["meeting-notes-x.md"]
+
+def test_sources_are_not_concepts(tmp_path):
+    p = tmp_path / "_sources" / "meeting-notes-x.md"
+    p.parent.mkdir(); p.write_text("x")
+    assert layout.is_concept(p, tmp_path) is False
+
+def test_source_files_absent_dir_is_empty(tmp_path):
+    assert layout.source_files(tmp_path) == []

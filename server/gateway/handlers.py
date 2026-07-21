@@ -6,6 +6,7 @@ from pathlib import Path
 
 import config
 import kb_stats
+import layout
 import secretary
 from fts import FtsIndex
 from store import GitStore
@@ -43,9 +44,11 @@ class Handlers:
 
     def search(self, query: str, limit: int = 8) -> dict:
         curated, raw = kb_stats.fact_counts(self.repo)
-        empty = curated == 0 and raw == 0
+        has_sources = len(layout.source_files(self.repo)) > 0
+        empty = curated == 0 and raw == 0 and not has_sources
         hits = [] if empty else self.index.search(query, limit=limit, disputed=self._disputed())
-        return {"query": query, "hits": hits, "curated": curated, "raw": raw,
+        source_hits = [] if empty else self.index.search_sources(query, limit=3)
+        return {"query": query, "hits": hits, "source_hits": source_hits, "curated": curated, "raw": raw,
                 "root": str(self.repo),  # so a caller can open the right file, not guess the KB root
                 "empty": empty, "secretary_behind": kb_stats.secretary_behind(curated, raw),
                 "note": EMPTY_NOTE if empty else ""}
@@ -55,6 +58,12 @@ class Handlers:
             res = self.store.save(title, body, type=type, tags=tags, source=source, attribution=user)
         self._trigger_curation()
         return res
+
+    def file(self, title, body, kind="doc", source="pasted", id=None,
+             date=None, user="anonymous") -> dict:
+        with self._write_lock:
+            return self.store.file_source(title, body, kind=kind, source=source,
+                                          id=id, date=date, attribution=user)
 
     def list(self, filt=None) -> dict:
         return self.store.list(filt)

@@ -56,3 +56,66 @@ def test_resolve_user_flag_and_env_beat_config(tmp_path, monkeypatch):
     monkeypatch.setenv("KNOW_USER", "envwins")
     assert know_cli._resolve_user(None) == "envwins"
     assert know_cli._resolve_user("flagwins") == "flagwins"
+
+def test_file_sends_payload(tmp_path, monkeypatch):
+    sock = tmp_path / "s.sock"; seen = {}
+    def responder(req):
+        seen.update(req)
+        return {"ok": True, "result": {"status": "filed", "path": "_sources/meeting-notes-abc123.md"}}
+    _fake_daemon(sock, responder)
+    monkeypatch.setenv("KNOW_SOCKET", str(sock)); monkeypatch.setenv("KNOW_USER", "alice")
+    rc = know_cli.main(["file", "--title", "Q3 sync", "--body", "some transcript",
+                        "--kind", "meeting", "--source", "notes", "--id", "abc123",
+                        "--date", "2026-07-20"])
+    time.sleep(0.05)
+    assert rc == 0
+    assert seen["op"] == "file" and seen["title"] == "Q3 sync" and seen["body"] == "some transcript"
+    assert seen["kind"] == "meeting" and seen["source"] == "notes"
+    assert seen["id"] == "abc123" and seen["date"] == "2026-07-20" and seen["user"] == "alice"
+
+def test_search_renders_source_appendix(tmp_path, capsys, monkeypatch):
+    sock = tmp_path / "s.sock"
+    _fake_daemon(sock, lambda req: {"ok": True, "result": {
+        "query": req.get("query"), "empty": False, "secretary_behind": False, "note": "",
+        "curated": 1, "raw": 0, "root": "/root/know-kb",
+        "hits": [{"path": "decisions/x.md", "title": "X", "type": "Decision",
+                  "score": -1.0, "snippet": "…", "disputed": False}],
+        "source_hits": [{"path": "_sources/meeting-notes-abc123.md", "title": "Q3 billing sync",
+                         "kind": "meeting", "source": "notes", "date": "2026-07-20",
+                         "score": -1.0, "snippet": "…billing…"}]}})
+    monkeypatch.setenv("KNOW_SOCKET", str(sock))
+    rc = know_cli.main(["search", "billing"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "raw sources" in out
+    assert "/root/know-kb/_sources/meeting-notes-abc123.md" in out
+    assert "meeting · notes · 2026-07-20" in out
+
+def test_search_omits_appendix_when_no_sources(tmp_path, capsys, monkeypatch):
+    sock = tmp_path / "s.sock"
+    _fake_daemon(sock, lambda req: {"ok": True, "result": {
+        "query": req.get("query"), "empty": False, "secretary_behind": False, "note": "",
+        "curated": 1, "raw": 0, "root": "/root/know-kb",
+        "hits": [{"path": "decisions/x.md", "title": "X", "type": "Decision",
+                  "score": -1.0, "snippet": "…", "disputed": False}],
+        "source_hits": []}})
+    monkeypatch.setenv("KNOW_SOCKET", str(sock))
+    know_cli.main(["search", "billing"])
+    assert "raw sources" not in capsys.readouterr().out
+
+def test_search_archive_only_brain_renders_sources_without_concepts(tmp_path, capsys, monkeypatch):
+    sock = tmp_path / "s.sock"
+    _fake_daemon(sock, lambda req: {"ok": True, "result": {
+        "query": req.get("query"), "empty": False, "secretary_behind": False, "note": "",
+        "curated": 0, "raw": 0, "root": "/root/know-kb",
+        "hits": [],
+        "source_hits": [{"path": "_sources/meeting-notes-abc123.md", "title": "Q3 billing sync",
+                         "kind": "meeting", "source": "notes", "date": "2026-07-20",
+                         "score": -1.0, "snippet": "…billing…"}]}})
+    monkeypatch.setenv("KNOW_SOCKET", str(sock))
+    rc = know_cli.main(["search", "billing"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "No curated matches." in out
+    assert "raw sources" in out
+    assert "/root/know-kb/_sources/meeting-notes-abc123.md" in out

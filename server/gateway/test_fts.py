@@ -70,3 +70,57 @@ def test_rebuild_includes_inbox_facts(tmp_path):
     idx = fts.FtsIndex(repo / "index.db")
     assert idx.rebuild(repo) == 2                     # both inbox + curated indexed
     assert idx.search("just-saved uncurated")[0]["path"] == "_inbox/raw-ab.md"
+
+
+def _source(repo, name, title, body, kind="meeting", source="notes", date="2026-07-20"):
+    (repo / "_sources").mkdir(parents=True, exist_ok=True)
+    meta = {"type": "Source", "title": title, "kind": kind, "source": source, "date": date}
+    (repo / "_sources" / name).write_text(store.render_md(meta, body))
+
+def test_search_sources_finds_filed_source(tmp_path):
+    repo = tmp_path
+    _source(repo, "meeting-notes-q3.md", "Q3 billing sync",
+            "We discussed reworking the billing retry schedule at length.")
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    hits = idx.search_sources("billing retry")
+    assert hits and hits[0]["path"] == "_sources/meeting-notes-q3.md"
+    assert hits[0]["kind"] == "meeting"
+    assert hits[0]["source"] == "notes"
+    assert hits[0]["date"] == "2026-07-20"
+    assert hits[0]["snippet"]
+
+def test_sources_never_appear_in_concept_search(tmp_path):
+    repo = tmp_path
+    _source(repo, "meeting-notes-q3.md", "Q3 billing sync",
+            "billing billing billing retry retry retry payments payments payments")
+    _concept(repo, "runbooks", "r.md", "Runbook", "Payments retry", "payments retry backoff")
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    hits = idx.search("billing retry payments")
+    assert hits, "concept should still match"
+    assert all(not h["path"].startswith("_sources/") for h in hits)  # concept scope only
+
+def test_search_sources_capped_at_limit(tmp_path):
+    repo = tmp_path
+    for i in range(5):
+        _source(repo, f"meeting-notes-{i}.md", f"Sync {i}", "billing retry cadence review")
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    assert len(idx.search_sources("billing", limit=3)) == 3
+
+def test_upsert_source_overwrites_in_place(tmp_path):
+    repo = tmp_path
+    idx = fts.FtsIndex(repo / "index.db"); idx.rebuild(repo)
+    _source(repo, "meeting-notes-q3.md", "Q3 sync", "original body about billing")
+    idx.upsert_source(repo, "_sources/meeting-notes-q3.md")
+    assert idx.search_sources("billing")[0]["title"] == "Q3 sync"
+    _source(repo, "meeting-notes-q3.md", "Q3 sync", "revised body about invoicing")
+    idx.upsert_source(repo, "_sources/meeting-notes-q3.md")
+    assert idx.search_sources("invoicing")[0]["path"] == "_sources/meeting-notes-q3.md"
+    assert idx.search_sources("billing") == []   # old content gone
+
+def test_rebuild_returns_concept_count_only(tmp_path):
+    repo = tmp_path
+    _concept(repo, "runbooks", "r.md", "Runbook", "Curated", "curated body")
+    _source(repo, "meeting-notes-q3.md", "Q3 sync", "source body")
+    idx = fts.FtsIndex(repo / "index.db")
+    assert idx.rebuild(repo) == 1   # 1 concept; the source is not counted
+    assert idx.search_sources("source body")   # but it IS indexed + searchable
