@@ -12,6 +12,8 @@ _VERBS = {"search", "save", "list", "supersede", "contradictions", "resolve"}
 
 
 def dispatch(h: Handlers, req: dict) -> dict:
+    if not isinstance(req, dict):
+        return {"ok": False, "error": "malformed request: expected a JSON object"}
     op = req.get("op")
     try:
         if op == "ping":
@@ -58,6 +60,8 @@ def serve(socket_path: Path, repo: Path) -> None:
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(str(socket_path))
     os.chmod(socket_path, 0o600)
+    # listen() AFTER chmod: a client cannot connect until listen(), so the
+    # 0o600 mode is guaranteed in place before any connection is possible.
     srv.listen(16)
     while True:
         conn, _ = srv.accept()
