@@ -162,11 +162,19 @@ generate_maps(kb)
 PY
 }
 
-_wire_mirror() {              # ensure remote 'mirror' points at REMOTE_URL
+_wire_mirror() {              # ensure remote 'mirror' -> REMOTE_URL, + service-usable push auth
   if git -C "$KB_REPO" remote | grep -qx mirror; then
     git -C "$KB_REPO" remote set-url mirror "$REMOTE_URL"
   else
     git -C "$KB_REPO" remote add mirror "$REMOTE_URL"
+  fi
+  # The daemon + secretary push as systemd services (HOME=/root, NO session/user git auth),
+  # and push_mirror runs a plain `git push` with no env. So persist the deploy key AS the repo's
+  # ssh command — otherwise the auto-backup silently falls back to keyless ssh and never pushes.
+  # A deploy key is exactly the box-wide-auth-free credential this needs: one repo, write, this box.
+  if [ -f "$DEPLOY_KEY" ]; then
+    git -C "$KB_REPO" config core.sshCommand "ssh -i $DEPLOY_KEY -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=20"
+    log "wired deploy key into the KB's core.sshCommand so the service can auto-push"
   fi
 }
 
